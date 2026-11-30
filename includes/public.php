@@ -196,7 +196,32 @@ function text_size( string $value ): int {
 	return preg_match_all( '/./us', $value ) ?: 0;
 }
 
+function booking_contact_fields(): array {
+	return array(
+		'customer_name'  => array( 'label' => '姓名', 'type' => 'text', 'autocomplete' => 'name', 'length' => 100, 'default' => 'required' ),
+		'customer_email' => array( 'label' => '電子郵件', 'type' => 'email', 'autocomplete' => 'email', 'length' => 254, 'default' => 'required' ),
+		'customer_phone' => array( 'label' => '電話', 'type' => 'tel', 'autocomplete' => 'tel', 'length' => 40, 'default' => 'optional' ),
+		'note'           => array( 'label' => '備註', 'type' => 'textarea', 'autocomplete' => '', 'length' => 500, 'default' => 'optional' ),
+	);
+}
+
+function booking_contact_modes(): array {
+	$saved = settings()['contact_fields'] ?? array();
+	$modes = array();
+	foreach ( booking_contact_fields() as $key => $field ) {
+		$value = $saved[ $key ] ?? null;
+		$modes[ $key ] = in_array( $value, array( 'required', 'optional', 'hidden' ), true ) ? $value : $field['default'];
+	}
+	return $modes;
+}
+
 function validate_booking( array $payload ) {
+	$modes = booking_contact_modes();
+	foreach ( $modes as $key => $mode ) {
+		if ( 'hidden' === $mode || ! array_key_exists( $key, $payload ) ) {
+			$payload[ $key ] = '';
+		}
+	}
 	foreach ( array( 'request_id', 'service_id', 'customer_name', 'customer_email', 'customer_phone', 'note', 'website' ) as $key ) {
 		if ( ! is_string( $payload[ $key ] ?? null ) ) {
 			return new WP_Error( 'wpb_input', '預約資料格式有誤，請重新確認。', array( 'status' => 400 ) );
@@ -217,10 +242,17 @@ function validate_booking( array $payload ) {
 		|| ! is_int( $input['starts_at'] ) || $input['starts_at'] <= 0 ) {
 		return new WP_Error( 'wpb_input', '預約資料格式有誤，請重新確認。', array( 'status' => 400 ) );
 	}
-	if ( '' === $input['customer_name'] || text_size( $input['customer_name'] ) > 100
-		|| strlen( $input['customer_email'] ) > 254 || ! is_email( $input['customer_email'] )
-		|| text_size( $input['customer_phone'] ) > 40 || text_size( $input['note'] ) > 500 ) {
-		return new WP_Error( 'wpb_contact', '請填寫姓名與有效的電子郵件，並確認電話與備註的長度。', array( 'status' => 400 ) );
+	foreach ( booking_contact_fields() as $key => $field ) {
+		$value = $input[ $key ];
+		if ( 'required' === $modes[ $key ] && '' === trim( $value ) ) {
+			return new WP_Error( 'wpb_contact', '請填寫' . $field['label'] . '。', array( 'status' => 400 ) );
+		}
+		$valid = 'customer_email' === $key
+			? ( '' === $value || ( strlen( $value ) <= $field['length'] && is_email( $value ) ) )
+			: text_size( $value ) <= $field['length'];
+		if ( ! $valid ) {
+			return new WP_Error( 'wpb_contact', '請確認' . $field['label'] . '的格式與長度。', array( 'status' => 400 ) );
+		}
 	}
 	if ( array_key_exists( 'expected_duration', $payload ) || array_key_exists( 'expected_price', $payload ) ) {
 		$expected_price = $payload['expected_price'] ?? null;
@@ -317,6 +349,7 @@ function booking_wizard( bool $admin = false, string $selected_date = '', bool $
 	?>
 	<section class="wpb<?php echo $admin ? ' wpb-compact' : ' wpb-embedded'; ?>" aria-labelledby="<?php echo esc_attr( $id . '-title' ); ?>"
 		<?php if ( $accepting ) : ?>data-wpb-calendar="<?php echo esc_url( rest_url( API . '/calendar' ) ); ?>"<?php endif; ?>
+		data-wpb-mode="<?php echo $availability ? 'availability' : 'booking'; ?>"
 		data-wpb-month="<?php echo esc_url( rest_url( API . '/month' ) ); ?>"
 		data-wpb-slots="<?php echo esc_url( rest_url( API . '/slots' ) ); ?>"
 		<?php if ( ! $availability ) : ?>data-wpb-bookings="<?php echo esc_url( rest_url( API . ( $admin ? '/admin-bookings' : '/bookings' ) ) ); ?>"<?php endif; ?>
@@ -334,12 +367,6 @@ function booking_wizard( bool $admin = false, string $selected_date = '', bool $
 				<h2 id="<?php echo esc_attr( $id . '-title' ); ?>"><?php echo $availability ? '可預約時段' : '線上預約'; ?></h2>
 			<?php endif; ?>
 		</header>
-		<?php if ( ! $admin && ! $availability ) : ?>
-			<details class="wpb-lookup">
-				<summary>我的預約</summary>
-				<?php render_receipt_panel(); ?>
-			</details>
-		<?php endif; ?>
 		<?php if ( $accepting ) : ?>
 		<noscript><p class="wpb-message">請啟用 JavaScript 以使用預約表單。</p></noscript>
 		<p class="wpb-message" data-wpb="calendar-message" role="status" hidden></p>
@@ -389,13 +416,21 @@ function booking_wizard( bool $admin = false, string $selected_date = '', bool $
 				<form class="wpb-form" data-wpb="form">
 					<div class="wpb-columns wpb-contact">
 						<div class="wpb-contact-fields">
-							<label class="wpb-field"><span>姓名</span><input name="customer_name" autocomplete="<?php echo $admin ? 'off' : 'name'; ?>" maxlength="100" required></label>
-							<label class="wpb-field"><span>電子郵件</span><input type="email" name="customer_email" autocomplete="<?php echo $admin ? 'off' : 'email'; ?>" maxlength="254" required></label>
+							<?php $contact_modes = booking_contact_modes(); ?>
+							<?php foreach ( booking_contact_fields() as $key => $field ) : ?>
+								<?php if ( 'hidden' === $contact_modes[ $key ] ) { continue; } ?>
+								<label class="wpb-field">
+									<span><?php echo esc_html( $field['label'] ); ?> <?php if ( 'optional' === $contact_modes[ $key ] ) : ?><small>選填</small><?php endif; ?></span>
+									<?php if ( 'textarea' === $field['type'] ) : ?>
+										<textarea name="<?php echo esc_attr( $key ); ?>" maxlength="<?php echo esc_attr( $field['length'] ); ?>" rows="3" <?php echo 'required' === $contact_modes[ $key ] ? 'required' : ''; ?>></textarea>
+									<?php else : ?>
+										<input name="<?php echo esc_attr( $key ); ?>" type="<?php echo esc_attr( $field['type'] ); ?>" autocomplete="<?php echo esc_attr( $admin ? 'off' : $field['autocomplete'] ); ?>" maxlength="<?php echo esc_attr( $field['length'] ); ?>" <?php echo 'required' === $contact_modes[ $key ] ? 'required' : ''; ?>>
+									<?php endif; ?>
+								</label>
+							<?php endforeach; ?>
 							<label class="wpb-field" data-wpb="party-field" hidden><span>預約人數</span><input name="party_size" type="number" value="1" min="1" max="100" step="1"></label>
-							<label class="wpb-field"><span>電話 <small>選填</small></span><input type="tel" name="customer_phone" autocomplete="<?php echo $admin ? 'off' : 'tel'; ?>" maxlength="40"></label>
-							<label class="wpb-field"><span>備註 <small>選填</small></span><textarea name="note" rows="3" maxlength="500"></textarea></label>
 							<div hidden><input name="website" tabindex="-1" autocomplete="off" aria-label="請留空"></div>
-							<p class="wpb-help">聯絡資料用於處理預約與寄送通知。<?php if ( $privacy ) : ?> <a href="<?php echo esc_url( $privacy ); ?>">隱私權政策</a><?php endif; ?></p>
+							<p class="wpb-help">聯絡資料用於處理預約與寄送通知。未填寫電子郵件時，請保留完成畫面的預約憑證。<?php if ( $privacy ) : ?> <a href="<?php echo esc_url( $privacy ); ?>">隱私權政策</a><?php endif; ?></p>
 						</div>
 						<div class="wpb-summary">
 							<h4>預約摘要</h4>
@@ -437,6 +472,15 @@ function booking_wizard( bool $admin = false, string $selected_date = '', bool $
 		</div>
 		<?php else : ?>
 			<p class="wpb-message" role="status">目前暫停接受新預約，請聯絡店家。</p>
+		<?php endif; ?>
+		<?php if ( ! $admin && ! $availability ) : ?>
+			<details class="wpb-lookup">
+				<summary>查看我的預約</summary>
+				<?php render_receipt_panel();
+				if ( 'required' !== booking_contact_modes()['customer_email'] ) : ?>
+					<p class="wpb-help">未填寫電子郵件的預約，請使用完成時儲存的預約憑證。</p>
+				<?php endif; ?>
+			</details>
 		<?php endif; ?>
 		<?php if ( ! $admin ) : ?>
 			<?php powered_by(); ?>

@@ -41,6 +41,7 @@ jobs:
           php -l wp-booking.php
           php tests/shared-license.php
           php tests/capacity.php
+          php tests/contact-fields.php
           for js in assets/*.js; do node --check "$js"; done
 
           stage=$(mktemp -d)

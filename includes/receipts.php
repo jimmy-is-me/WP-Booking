@@ -92,6 +92,8 @@ function receipt_response( WP_REST_Request $request ) {
 		'time' => booking_time( $booking ),
 		'status' => status_labels()[ $status ],
 		'party_size' => (int) $booking['party_size'],
+		'duration' => (int) ( ( (int) $booking['ends_at'] - (int) $booking['starts_at'] ) / MINUTE_IN_SECONDS ),
+		'price' => isset( $booking['price'] ) ? booking_price( $booking['price'] ) : '',
 		'checked_in' => ! empty( $booking['checked_in_at'] ),
 		'can_check_in' => is_string( $token ) && can_manage_bookings() && can_check_in( $booking ),
 		'manage' => $verified_email && $active ? management_link( $booking ) : '',
@@ -127,12 +129,12 @@ function render_receipt_panel( bool $scanner = false ): void {
 		<?php endif; ?>
 		<p data-wpb-receipt-message role="status"></p>
 		<div data-wpb-receipt-result hidden>
-			<p data-wpb-receipt-summary></p>
+			<dl class="wpb-receipt-summary" data-wpb-receipt-summary></dl>
 			<div class="wpb-receipt-links">
-				<a data-wpb-receipt-open hidden>開啟預約憑證</a>
 				<a data-wpb-receipt-manage hidden>改期或取消</a>
 				<button class="wpb-button" type="button" data-wpb-scan-in hidden>確認報到</button>
 			</div>
+			<?php if ( ! $scanner ) { render_booking_qr(); } ?>
 		</div>
 	</div>
 	<?php

@@ -94,7 +94,7 @@ function render_admin(): void {
 		'calendar' => '行事曆排程',
 		'services' => '服務項目管理',
 		'settings' => '排程與系統設定',
-		'license' => '授權與更新',
+		'license' => '授權狀態',
 		'help' => '操作指南',
 	);
 	if ( ! current_user_can( 'manage_options' ) ) {
@@ -141,7 +141,7 @@ function render_admin(): void {
 			<div class="notice notice-success is-dismissible"><p>WordPress 寄信系統已接受通知。</p></div>
 		<?php endif; ?>
 		<?php if ( ! booking_license_is_active() && current_user_can( 'manage_options' ) && 'license' !== $tab ) : ?>
-			<div class="notice notice-warning"><p>本站的 WU Toolbox Modular 授權尚未生效，新預約已暫停。<a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'license' ) ) ); ?>">前往授權與更新</a></p></div>
+			<div class="notice notice-warning"><p>本站的 WU Toolbox Modular 授權尚未生效，新預約已暫停。<a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'license' ) ) ); ?>">前往授權狀態</a></p></div>
 		<?php endif; ?>
 		<?php if ( SCHEMA_VERSION !== (int) get_option( SCHEMA_OPTION ) ) : ?>
 			<div class="notice notice-error"><p>無法建立預約資料表，請檢查 WordPress 資料庫權限。</p></div>
@@ -187,14 +187,13 @@ function render_admin_operations_help( string $tab, int $detail_id ): void {
 		'calendar' => array( '看當日預約或臨時停約', '月曆可點日期看當日預約，週排程可看一週的營業時段與有效預約。網站管理員可在「臨時停約與時段封鎖」選日期範圍，封鎖指定時段會覆寫該日期原有的時段封鎖，既有預約仍保留。' ),
 		'services' => array( '設定服務及可接待的容量', '填寫服務名稱與所需時間，再勾選「開放預約」。個別排程與容量可設定以筆數或人數計算。服務由同一人提供時可使用共用時段，能分開接待時可設獨立時段。服務費用用於記錄與顯示。' ),
 		'settings' => array( '先設定營業時間，再測試通知', '每週營業時間以 15 分鐘為刻度，可填多段，例如 09:00-12:00, 13:00-18:00。特殊日期營業時間取代該日每週設定，公休優先。確認是否自動確認、待確認保留時間與客戶自行改期／取消截止時間。儲存後請寄測試信並確認實際收件。' ),
-		'license' => array( '確認授權及檢查版本', '在同站啟用 WU Toolbox Modular 並完成授權。WP Booking 會共用工具箱的授權。無有效授權時會暫停建立新預約，既有預約仍可管理。可在本頁檢查更新。' ),
+		'license' => array( '確認授權及檢查版本', '在同站啟用 WU Toolbox Modular 並完成授權。WP Booking 會共用工具箱的授權。無有效授權時會暫停建立新預約，既有預約仍可管理。' ),
 	);
 	list( $title, $description ) = $help[ $detail_id ? 'detail' : $tab ];
 	?>
-	<details class="wpb-admin-card">
+	<details class="wpb-admin-card wpb-admin-context-help">
 		<summary><strong><?php echo esc_html( $title ); ?></strong></summary>
 		<p><?php echo esc_html( $description ); ?></p>
-		<p><a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'help' ) ) ); ?>">查看完整操作指南</a></p>
 	</details>
 	<?php
 }
@@ -209,7 +208,7 @@ function render_admin_guide(): void {
 				<summary><strong>網站管理員｜上線前設定</strong></summary>
 				<ol>
 					<li>到 WordPress「設定 → 一般」設定網站時區。台灣網站可選「台北」。</li>
-					<li>啟用 WU Toolbox Modular 並完成授權，到 <a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'license' ) ) ); ?>">授權與更新</a> 確認已生效。</li>
+					<li>啟用 WU Toolbox Modular 並完成授權，到 <a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'license' ) ) ); ?>">授權狀態</a> 確認已生效。</li>
 					<li>到 <a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'services' ) ) ); ?>">服務項目管理</a> 建立至少一項服務並勾選「開放預約」。例如 30 分鐘諮詢，每時段接 1 筆。</li>
 					<li>到 <a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'settings' ) ) ); ?>">排程與系統設定</a> 設定營業時間、通知信箱與預約規則，儲存後寄測試信並確認實際收件。</li>
 					<li>在公開頁面加入「短代碼」區塊，貼上 <code>[wp_booking]</code>。只需展示時段時使用 <code>[wp_booking_availability]</code>。</li>
@@ -504,7 +503,16 @@ function save_settings( array $posted ) {
 		}
 		$minutes[ $key ] = (int) $value;
 	}
+	$contact_modes = booking_contact_modes();
+	$posted_contact = is_array( $posted['contact_fields'] ?? null ) ? $posted['contact_fields'] : array();
+	foreach ( array_keys( $contact_modes ) as $key ) {
+		$mode = read_field( $posted_contact, $key );
+		if ( in_array( $mode, array( 'hidden', 'optional', 'required' ), true ) ) {
+			$contact_modes[ $key ] = $mode;
+		}
+	}
 	$config = array(
+		'contact_fields' => $contact_modes,
 		'week'         => $week,
 		'closed'       => $closed,
 		'lead_minutes' => (int) $lead,
@@ -606,6 +614,20 @@ function render_settings(): void {
 				<label><input type="checkbox" name="auto_confirm" value="1" <?php checked( $config['auto_confirm'] ); ?>>送出後自動確認</label>
 				<label>待確認保留（分鐘，0 為不限制）<input type="number" name="hold_minutes" min="0" max="10080" required value="<?php echo esc_attr( $config['hold_minutes'] ); ?>"></label>
 				<p>新建的待確認預約逾時會釋出時段。</p>
+			</section>
+			<section class="wpb-admin-card">
+				<h2>預約聯絡資料</h2>
+				<p>設定顧客表單與後台代客新增的欄位。未收集電子郵件時，顧客無法收信或以信箱查詢，請提醒顧客儲存完成畫面的憑證。</p>
+				<?php $contact_modes = booking_contact_modes(); ?>
+				<?php foreach ( booking_contact_fields() as $key => $field ) : ?>
+					<label><?php echo esc_html( $field['label'] ); ?>
+						<select name="contact_fields[<?php echo esc_attr( $key ); ?>]">
+							<?php foreach ( array( 'required' => '必填', 'optional' => '選填', 'hidden' => '隱藏' ) as $mode => $label ) : ?>
+								<option value="<?php echo esc_attr( $mode ); ?>" <?php selected( $contact_modes[ $key ], $mode ); ?>><?php echo esc_html( $label ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</label>
+				<?php endforeach; ?>
 			</section>
 			<section class="wpb-admin-card">
 				<h2>客戶自行管理</h2>

@@ -54,6 +54,12 @@
 - 前台會即時查詢服務與可用時段。若網站設有整站或 CDN 快取，請讓 `/wp-json/wp-booking/v1/` 下的 API 略過快取。使用普通永久連結時，對應的是 `rest_route=/wp-booking/v1/…`。
 - 預約送出設有短期限流。反向代理環境應由主機正確還原可信任的訪客 IP，或由網站程式透過 `wpb_client_ip` 篩選器提供經驗證的來源 IP。
 
+## 1.5.3 後台與顧客查詢
+
+- 「授權狀態」顯示 WU Toolbox Modular 共用授權。外掛更新仍可透過 WordPress 原生更新流程取得。
+- 在「排程與系統設定 → 預約聯絡資料」選擇姓名、電子郵件、電話和備註為必填、選填或隱藏。未填信箱時請儲存憑證，無法寄信或以信箱查詢。
+- 預約表單下方的「查看我的預約」提供預約明細及憑證 QR Code。唯讀短代碼可與可送單的表單放在同一頁。
+
 ## 授權
 
 GPL-2.0-or-later。
@@ -62,7 +68,7 @@ GPL-2.0-or-later。
 
 1. 在同一個 WordPress 站啟用 WU Toolbox Modular，並在工具箱完成既有的 WUMETAX 網站授權。
 2. 安裝本專案 Release 的 `wp-booking.zip`。在「預約管理 → 授權與更新」可查看共用授權狀態。WP Booking 不另行發碼或呼叫授權伺服器。
-3. 推送新版至 `main` 後，Actions 建立 Tag 與正式 GitHub Release。正式 Release 公開後，授權有效且允許更新的網站會在 WordPress 原生更新畫面看到新版。也可從 WP Booking 的授權頁立即檢查。
+3. 推送新版至 `main` 後，Actions 建立 Tag 與正式 GitHub Release。正式 Release 公開後，授權有效且允許更新的網站會在 WordPress 原生更新畫面看到新版。
 4. Toolbox 授權無效或外掛未啟用時，停止建立新預約，既有預約仍可管理。背景驗證與離線寬限沿用 Toolbox 判斷。
 
 1.4.1 使用獨立授權流程，請以本版 ZIP 手動取代以遷移至共用授權。請勿在客戶站安裝舊版的獨立授權伺服器。GitHub 原始碼及客戶端 ZIP 為公開資源，授權站的客戶資料依照原先的 Toolbox 管理方式保留在中央站。

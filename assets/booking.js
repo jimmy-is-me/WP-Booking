@@ -37,8 +37,14 @@
 		}
 	}
 
+	const mounted = new WeakSet();
+
 	function mount(root) {
-		const part = (name) => root.querySelector(`[data-wpb="${name}"]`);
+		if (mounted.has(root)) return;
+		mounted.add(root);
+		const availabilityOnly = root.dataset.wpbMode === 'availability';
+		const part = (name) => Array.from(root.querySelectorAll(`[data-wpb="${name}"]`))
+			.find((node) => node.closest('.wpb[data-wpb-mode]') === root);
 		const form = part('form');
 		const services = part('services');
 		const days = part('days');
@@ -216,7 +222,7 @@
 				}
 				message('slot-message', available.slots.length ? '' : '當天已無可預約時段，請選擇其他日期。');
 				for (const item of available.slots) {
-					if (!contactNext) {
+					if (availabilityOnly) {
 						const label = document.createElement('span');
 						label.className = 'wpb-slot wpb-slot-label';
 						label.textContent = item.label;
@@ -322,7 +328,7 @@
 				};
 				message('result-message', descriptions[confirmation.status] || '請查看目前的預約狀態。');
 				message('result-party', String(confirmation.party_size));
-				root.querySelector('[data-wpb-qr]').dispatchEvent(new CustomEvent('wpb:receipt', { detail: confirmation.receipt }));
+				part('result').querySelector('[data-wpb-qr]').dispatchEvent(new CustomEvent('wpb:receipt', { detail: confirmation.receipt }));
 				form.reset();
 				previousRequest = undefined;
 				showPhase(4);
@@ -358,7 +364,7 @@
 	}
 
 	function init() {
-		document.querySelectorAll('.wpb[data-wpb-calendar]').forEach(mount);
+		document.querySelectorAll('.wpb[data-wpb-calendar][data-wpb-mode]').forEach(mount);
 	}
 	if (document.readyState === 'loading') {
 		document.addEventListener('DOMContentLoaded', init);

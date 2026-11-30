@@ -40,12 +40,34 @@
 				});
 				const booking = await response.json();
 				if (!response.ok) throw new Error(booking.message || '請稍後再試。');
-				panel.querySelector('[data-wpb-receipt-summary]').textContent =
-					[booking.reference, booking.service, booking.time, booking.party_size + ' 人', booking.status, booking.checked_in ? '已報到' : ''].filter(Boolean).join(' · ');
-				for (const [selector, url] of [['[data-wpb-receipt-open]', form ? booking.receipt : ''], ['[data-wpb-receipt-manage]', booking.manage]]) {
-					const link = panel.querySelector(selector);
-					link.hidden = !url;
-					if (url) link.href = url;
+				const details = [
+					['預約編號', booking.reference],
+					['服務', booking.service],
+					['日期與時段', booking.time],
+					['服務時間', booking.duration > 0 ? booking.duration + ' 分鐘' : ''],
+					['人數', booking.party_size + ' 人'],
+					['狀態', booking.status],
+					['報到', booking.checked_in ? '已報到' : '尚未報到'],
+					['服務費用', booking.price],
+				];
+				const summary = panel.querySelector('[data-wpb-receipt-summary]');
+				summary.replaceChildren();
+				for (const [label, value] of details) {
+					if (!value) continue;
+					const row = document.createElement('div');
+					const term = document.createElement('dt');
+					const detail = document.createElement('dd');
+					term.textContent = label;
+					detail.textContent = value;
+					row.append(term, detail);
+					summary.append(row);
+				}
+				const manage = panel.querySelector('[data-wpb-receipt-manage]');
+				manage.hidden = !booking.manage;
+				if (booking.manage) manage.href = booking.manage;
+				const qr = panel.querySelector('[data-wpb-qr]');
+				if (qr && booking.receipt) {
+					qr.dispatchEvent(new CustomEvent('wpb:receipt', { detail: booking.receipt }));
 				}
 				checkIn.hidden = !booking.can_check_in;
 				result.hidden = false;

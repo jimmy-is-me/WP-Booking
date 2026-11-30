@@ -71,17 +71,6 @@ function booking_update_download( $reply, string $package, $upgrader, array $con
 	return $reply;
 }
 
-function handle_booking_license(): void {
-	if ( ! current_user_can( 'update_plugins' ) ) {
-		wp_die( '權限不足。', '', array( 'response' => 403 ) );
-	}
-	check_admin_referer( 'wpb_check_update' );
-	delete_site_transient( RELEASE_CACHE );
-	delete_site_transient( 'update_plugins' );
-	wp_safe_redirect( self_admin_url( 'update-core.php?force-check=1' ), 303 );
-	exit;
-}
-
 function render_booking_license(): void {
 	?>
 	<section class="wpb-admin-card">
@@ -95,14 +84,6 @@ function render_booking_license(): void {
 			echo '已沿用本站的 WU Toolbox Modular 授權，可接受新預約。';
 		}
 		?></p>
-		<p>WP Booking 版本 <?php echo esc_html( VERSION ); ?> · 更新<?php echo booking_updates_allowed() ? '可使用' : '暫停'; ?></p>
-		<?php if ( current_user_can( 'update_plugins' ) ) : ?>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<?php wp_nonce_field( 'wpb_check_update' ); ?>
-				<input type="hidden" name="action" value="wpb_check_update">
-				<button class="wpb-admin-btn wpb-admin-primary" type="submit">檢查 WordPress 更新</button>
-			</form>
-		<?php endif; ?>
 	</section>
 	<?php
 }
@@ -117,6 +98,5 @@ add_action( 'init', static function (): void {
 	delete_site_transient( 'update_plugins' );
 	update_option( 'wpb_shared_license_migrated', '1', false );
 } );
-add_action( 'admin_post_wpb_check_update', __NAMESPACE__ . '\handle_booking_license' );
 add_filter( 'update_plugins_wumetax.com', __NAMESPACE__ . '\booking_update_offer', 10, 3 );
 add_filter( 'upgrader_pre_download', __NAMESPACE__ . '\booking_update_download', 10, 4 );

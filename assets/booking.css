@@ -297,3 +297,21 @@
 	.wpb.wpb-embedded .wpb-stepper li span { width:17px; height:17px; flex:0 0 17px; }
 	.wpb-lookup-form { grid-template-columns:1fr; }
 }
+
+.wpb .wpb-lookup {
+	margin-block: clamp(20px, 4vw, 32px) 16px;
+}
+.wpb .wpb-receipt-summary {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+	gap: 12px;
+	margin-block: 16px;
+	text-align: start;
+}
+.wpb .wpb-receipt-summary dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+.wpb .wpb-receipt-summary dt {
+	font-weight: 700;
+}

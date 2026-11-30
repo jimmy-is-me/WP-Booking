@@ -223,3 +223,16 @@
 
 .wpb-admin .wpb-admin-inline-error { margin:12px 0; padding:10px 14px; border:1px solid #fecaca; border-inline-start:4px solid #b91c1c; border-radius:8px; background:#fef2f2; }
 .wpb-admin .wpb-admin-inline-error p { margin:0; color:#991b1b; }
+
+.wpb-admin > .wpb-admin-context-help {
+	margin-block: 16px;
+}
+.wpb-admin-context-help > summary {
+	cursor: pointer;
+}
+.wpb-admin-context-help > p:last-child {
+	margin-bottom: 0;
+}
+.wpb-admin > .wpb-admin-card + .wpb-admin-section-head {
+	margin-top: 20px;
+}
