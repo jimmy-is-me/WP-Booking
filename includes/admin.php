@@ -95,6 +95,7 @@ function render_admin(): void {
 		'services' => '服務項目管理',
 		'settings' => '排程與系統設定',
 		'license' => '授權與更新',
+		'help' => '操作指南',
 	);
 	if ( ! current_user_can( 'manage_options' ) ) {
 		unset( $tabs['services'], $tabs['settings'], $tabs['license'] );
@@ -119,7 +120,7 @@ function render_admin(): void {
 			<?php foreach ( $tabs as $key => $label ) : ?>
 				<a
 					<?php echo $key === $tab ? 'aria-current="page"' : ''; ?>
-					href="<?php echo esc_url( admin_url_for( array( 'tab' => $key ) ) ); ?>"><?php echo wpb_icon( $key ); ?><?php echo esc_html( $label ); ?></a>
+					href="<?php echo esc_url( admin_url_for( array( 'tab' => $key ) ) ); ?>"><?php if ( 'help' !== $key ) { echo wpb_icon( $key ); } ?><?php echo esc_html( $label ); ?></a>
 			<?php endforeach; ?>
 		</nav>
 		<?php
@@ -146,7 +147,12 @@ function render_admin(): void {
 			<div class="notice notice-error"><p>無法建立預約資料表，請檢查 WordPress 資料庫權限。</p></div>
 		<?php endif; ?>
 		<?php
-		if ( 'license' === $tab ) {
+		if ( 'help' !== $tab ) {
+			render_admin_operations_help( $tab, $detail_id );
+		}
+		if ( 'help' === $tab ) {
+			render_admin_guide();
+		} elseif ( 'license' === $tab ) {
 			render_booking_license();
 		} elseif ( 'services' === $tab ) {
 			render_services();
@@ -170,6 +176,67 @@ function render_admin(): void {
 		?>
 		<?php powered_by(); ?>
 	</div>
+	<?php
+}
+
+function render_admin_operations_help( string $tab, int $detail_id ): void {
+	$help = array(
+		'overview' => array( '每天從這裡開始', '先看「今日預約數」與「即將到來的預約」，點選個別預約進入詳情。依序處理即將到期、已過時的待確認預約，以及寄送失敗的通知。' ),
+		'bookings' => array( '找到預約並處理', '可用預約編號、姓名、電話或電子郵件搜尋。搭配服務、狀態與日期縮小範圍。清單可快速確認待確認預約。改期、取消、報到、重寄通知和內部備註請開啟詳情。' ),
+		'detail' => array( '確認、改期、報到與結案', '先核對服務時間及聯絡資料，再更新狀態。改期請展開「直接改期」選新日期與時段，成功後保留原編號。報到請展開「預約 QR Code 與報到」，由登入且有權限的人員核對當日已確認的預約。服務結束後再標記完成或未到場。' ),
+		'calendar' => array( '看當日預約或臨時停約', '月曆可點日期看當日預約，週排程可看一週的營業時段與有效預約。網站管理員可在「臨時停約與時段封鎖」選日期範圍，封鎖指定時段會覆寫該日期原有的時段封鎖，既有預約仍保留。' ),
+		'services' => array( '設定服務及可接待的容量', '填寫服務名稱與所需時間，再勾選「開放預約」。個別排程與容量可設定以筆數或人數計算。服務由同一人提供時可使用共用時段，能分開接待時可設獨立時段。服務費用用於記錄與顯示。' ),
+		'settings' => array( '先設定營業時間，再測試通知', '每週營業時間以 15 分鐘為刻度，可填多段，例如 09:00-12:00, 13:00-18:00。特殊日期營業時間取代該日每週設定，公休優先。確認是否自動確認、待確認保留時間與客戶自行改期／取消截止時間。儲存後請寄測試信並確認實際收件。' ),
+		'license' => array( '確認授權及檢查版本', '在同站啟用 WU Toolbox Modular 並完成授權。WP Booking 會共用工具箱的授權。無有效授權時會暫停建立新預約，既有預約仍可管理。可在本頁檢查更新。' ),
+	);
+	list( $title, $description ) = $help[ $detail_id ? 'detail' : $tab ];
+	?>
+	<details class="wpb-admin-card">
+		<summary><strong><?php echo esc_html( $title ); ?></strong></summary>
+		<p><?php echo esc_html( $description ); ?></p>
+		<p><a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'help' ) ) ); ?>">查看完整操作指南</a></p>
+	</details>
+	<?php
+}
+
+function render_admin_guide(): void {
+	?>
+	<section class="wpb-admin-card">
+		<h2>WP Booking 操作指南</h2>
+		<p>第一次使用請先完成上線設定。日常接單時，從總覽、訂單列表或行事曆進入預約詳情。</p>
+		<?php if ( current_user_can( 'manage_options' ) ) : ?>
+			<details open>
+				<summary><strong>網站管理員｜上線前設定</strong></summary>
+				<ol>
+					<li>到 WordPress「設定 → 一般」設定網站時區。台灣網站可選「台北」。</li>
+					<li>啟用 WU Toolbox Modular 並完成授權，到 <a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'license' ) ) ); ?>">授權與更新</a> 確認已生效。</li>
+					<li>到 <a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'services' ) ) ); ?>">服務項目管理</a> 建立至少一項服務並勾選「開放預約」。例如 30 分鐘諮詢，每時段接 1 筆。</li>
+					<li>到 <a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'settings' ) ) ); ?>">排程與系統設定</a> 設定營業時間、通知信箱與預約規則，儲存後寄測試信並確認實際收件。</li>
+					<li>在公開頁面加入「短代碼」區塊，貼上 <code>[wp_booking]</code>。只需展示時段時使用 <code>[wp_booking_availability]</code>。</li>
+					<li>用未登入的瀏覽器測試一筆預約，查看通知、顧客查詢與後台訂單。測試完成後取消該筆預約以釋出時段。</li>
+				</ol>
+			</details>
+		<?php endif; ?>
+		<details open>
+			<summary><strong>預約人員｜每日接單與報到</strong></summary>
+			<ol>
+				<li>開啟 <a href="<?php echo esc_url( admin_url_for() ); ?>">總覽儀表板</a> 看今日行程與待處理預約，或到 <a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'bookings' ) ) ); ?>">預約訂單列表</a> 搜尋。替客戶登記時按「新增預約」。</li>
+				<li>待確認及已確認都會保留時段。核對資料後確認預約。若客戶取消，更新狀態以釋出時段。</li>
+				<li>直接改期時先選新日期與時段，再儲存並核對詳情中的時間。顧客可從最新通知開啟管理頁，是否可自行改期或取消依店家設定。</li>
+				<li>顧客出示預約 QR Code 後，以登入 WordPress 的瀏覽器開啟憑證。核對是當日且已確認的預約再報到。服務結束後依實際情形標記完成或未到場。</li>
+				<li>交班事項可寫在「管理員內部備註」。通知失敗時，先核對顧客電子郵件及寄送紀錄，再於詳情重寄最新通知。</li>
+			</ol>
+		</details>
+		<details>
+			<summary><strong>排查｜看不到時段、找不到預約、沒有收到信</strong></summary>
+			<ul>
+				<li><strong>前台沒有時段。</strong> 請網站管理員確認授權、服務開放狀態、網站時區、營業與休假設定。再看最短提前時間、開放天數、服務長度、前後緩衝、既有預約及容量。</li>
+				<li><strong>清單找不到預約。</strong> 清除狀態、日期及服務篩選，改用完整編號或原電子郵件查找。顧客可在前台「我的預約」查詢。</li>
+				<li><strong>顧客沒收到信。</strong> 確認信箱拼字、垃圾郵件及「提醒排程與寄送紀錄」。WordPress 接受寄送只代表交給寄信系統，仍需確認實際收件與 SMTP 記錄。</li>
+				<li><strong>報到按鈕不可用。</strong> 確認掃碼所用瀏覽器已登入具預約管理權限的帳號，並核對預約日期與確認狀態。</li>
+			</ul>
+		</details>
+	</section>
 	<?php
 }
 
