@@ -51,7 +51,7 @@ function booking_plugin_information( $result, string $action, $args ) {
 		'name' => 'WP Booking',
 		'slug' => 'wp-booking',
 		'version' => VERSION,
-		'author' => '<a href="https://wumetax.com/">WUMETAX 末特數位科技</a>',
+		'author' => '<a href="https://wumetax.com/">Wumetax 末特數位科技</a>',
 		'requires' => '6.5',
 		'requires_php' => '7.4',
 		'homepage' => RELEASE_ROOT,
