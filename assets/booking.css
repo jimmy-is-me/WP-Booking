@@ -320,7 +320,7 @@
 .wpb.wpb-embedded .wpb-stepper-animated {
 	--wpb-step-circle: 30px;
 	--wpb-step-padding: 6px;
-	--wpb-step-line-gap: calc(var(--wpb-step-circle) / 2 + 5px);
+	gap: 0;
 	padding-block: 10px;
 }
 .wpb.wpb-embedded .wpb-stepper-animated li {
@@ -338,8 +338,8 @@
 	content: "";
 	position: absolute;
 	inset-block-start: calc(var(--wpb-step-padding) + var(--wpb-step-circle) / 2 - 1px);
-	inset-inline-start: calc(50% + var(--wpb-step-line-gap));
-	width: calc(100% - 2 * var(--wpb-step-line-gap));
+	inset-inline-start: 50%;
+	width: 100%;
 	height: 2px;
 	background: var(--wpb-border);
 	pointer-events: none;
@@ -376,6 +376,7 @@
 	place-items: center;
 	width: var(--wpb-step-circle);
 	height: var(--wpb-step-circle);
+	background: #f3f4f6;
 	border-radius: 50%;
 	transition: background-color .2s ease, color .2s ease;
 }
@@ -417,4 +418,15 @@
 }
 @media (max-width: 600px) {
 	.wpb.wpb-embedded .wpb-stepper-animated { --wpb-step-circle: 24px; }
+}
+
+/* A theme's list markers and decorative pseudo-elements are not part of the wizard. */
+.wpb.wpb-embedded :is(.wpb-header, .wpb-wizard, .wpb-stepper-animated)::before,
+.wpb.wpb-embedded :is(.wpb-header, .wpb-wizard, .wpb-stepper-animated)::after,
+.wpb.wpb-embedded .wpb-stepper-animated :is(li, button)::before,
+.wpb.wpb-embedded .wpb-stepper-animated button::after {
+	content: none;
+}
+.wpb.wpb-embedded .wpb-stepper-animated li {
+	list-style: none;
 }
