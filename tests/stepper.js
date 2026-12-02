@@ -31,11 +31,13 @@ function widget(mode) {
 	const steps = [element(), element()];
 	for (const [index, panel] of panels.entries()) {
 		panel.dataset.wpbPanel = index + 1;
+		panel.closest = () => root;
 		panel.heading = element();
 		panel.querySelector = () => panel.heading;
 	}
 	for (const [index, step] of steps.entries()) {
 		step.dataset.wpbStep = index + 1;
+		step.closest = () => root;
 		step.back = element();
 		step.back.querySelector = () => element();
 		step.querySelector = () => step.back;
