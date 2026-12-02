@@ -372,19 +372,26 @@ function booking_wizard( bool $admin = false, string $selected_date = '', bool $
 		<p class="wpb-message" data-wpb="calendar-message" role="status" hidden></p>
 		<button class="wpb-button wpb-secondary" type="button" data-wpb="retry" hidden>重新載入</button>
 		<div class="wpb-wizard" data-wpb="wizard" hidden>
-			<ol class="wpb-stepper<?php echo $availability ? ' wpb-stepper-short' : ''; ?>" aria-label="預約進度">
+			<ol class="wpb-stepper<?php echo ! $admin ? ' wpb-stepper-animated' : ''; ?><?php echo $availability ? ' wpb-stepper-short' : ''; ?>" aria-label="預約進度">
 				<?php foreach ( ( $availability ? array( '選擇服務', '日期時段' ) : array( '選擇服務', '日期時段', '聯絡資料', '預約完成' ) ) as $index => $label ) : ?>
-					<li data-wpb-step="<?php echo esc_attr( $index + 1 ); ?>"><span><?php echo esc_html( $index + 1 ); ?></span><?php echo esc_html( $label ); ?></li>
+					<li data-wpb-step="<?php echo esc_attr( $index + 1 ); ?>">
+						<?php if ( ! $admin ) : ?><button type="button" data-wpb-step-back disabled><?php endif; ?>
+						<span<?php if ( ! $admin ) : ?> class="wpb-step-number" aria-hidden="true"<?php endif; ?>><?php echo esc_html( $index + 1 ); ?></span><?php echo esc_html( $label ); ?>
+						<?php if ( ! $admin ) : ?></button><?php endif; ?>
+					</li>
 				<?php endforeach; ?>
 			</ol>
 			<p class="wpb-feedback" data-wpb="flow-message" role="status" hidden></p>
 			<div class="wpb-stage" data-wpb-panel="1">
 				<h3 tabindex="-1">選擇預約服務</h3>
 				<div class="wpb-services" data-wpb="services" role="group" aria-label="選擇服務"></div>
-				<div class="wpb-actions wpb-actions-end"><button class="wpb-button" type="button" data-wpb="date-next" disabled>下一步：選擇日期 <span aria-hidden="true">→</span></button></div>
+				<div class="wpb-actions wpb-actions-end">
+					<?php if ( ! $admin ) : ?><p class="wpb-step-hint" data-wpb="service-hint">請先選擇一項服務。</p><?php endif; ?>
+					<button class="wpb-button" type="button" data-wpb="date-next" disabled>下一步：選擇日期 <span aria-hidden="true">→</span></button></div>
 			</div>
 			<div class="wpb-stage" data-wpb-panel="2" hidden>
 				<h3 tabindex="-1">選擇日期與時段</h3>
+				<?php if ( ! $admin ) : ?><p class="wpb-selection-summary" data-wpb="date-summary"></p><?php endif; ?>
 				<div class="wpb-columns">
 					<div class="wpb-calendar">
 						<div class="wpb-month">
@@ -407,6 +414,7 @@ function booking_wizard( bool $admin = false, string $selected_date = '', bool $
 				</div>
 				<div class="wpb-actions">
 					<button class="wpb-button wpb-secondary" data-wpb="back-service" type="button"><span aria-hidden="true">←</span> 上一步</button>
+					<?php if ( ! $availability && ! $admin ) : ?><p class="wpb-step-hint" data-wpb="slot-hint">請先選擇日期。</p><?php endif; ?>
 					<?php if ( ! $availability ) : ?><button class="wpb-button" data-wpb="contact-next" type="button" disabled>下一步：填寫資料 <span aria-hidden="true">→</span></button><?php endif; ?>
 				</div>
 			</div>

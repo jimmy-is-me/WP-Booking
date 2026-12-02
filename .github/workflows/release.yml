@@ -43,6 +43,7 @@ jobs:
           php tests/capacity.php
           php tests/contact-fields.php
           for js in assets/*.js; do node --check "$js"; done
+          node tests/stepper.js
 
           stage=$(mktemp -d)
           mkdir -p "$stage/wp-booking"

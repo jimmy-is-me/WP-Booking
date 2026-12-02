@@ -315,3 +315,90 @@
 .wpb .wpb-receipt-summary dt {
 	font-weight: 700;
 }
+
+/* Customer stepper. The compact administration flow keeps its own layout. */
+.wpb.wpb-embedded .wpb-stepper-animated {
+	padding-block: 10px;
+}
+.wpb.wpb-embedded .wpb-stepper-animated li {
+	position: relative;
+	display: grid;
+	padding: 0 3px;
+	border: 0;
+	background: transparent;
+	text-align: center;
+}
+.wpb.wpb-embedded .wpb-stepper-animated li:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	inset-block-start: 21px;
+	inset-inline-start: calc(50% + 18px);
+	width: calc(100% - 36px);
+	height: 2px;
+	background: var(--wpb-border);
+	pointer-events: none;
+}
+.wpb.wpb-embedded .wpb-stepper-animated .wpb-step-done:not(:last-child)::after {
+	background: #86c69c;
+}
+.wpb.wpb-embedded .wpb-stepper-animated button {
+	display: grid;
+	position: relative;
+	z-index: 1;
+	justify-items: center;
+	gap: 4px;
+	min-height: 44px;
+	padding: 6px 2px;
+	background: transparent;
+	border: 0;
+	border-radius: 6px;
+	color: inherit;
+	font: inherit;
+	line-height: 1.25;
+}
+.wpb.wpb-embedded .wpb-stepper-animated button:disabled {
+	opacity: 1;
+	cursor: default;
+}
+.wpb.wpb-embedded .wpb-stepper-animated button:not(:disabled) {
+	cursor: pointer;
+}
+.wpb.wpb-embedded .wpb-stepper-animated li .wpb-step-number {
+	display: grid;
+	place-items: center;
+	width: 30px;
+	height: 30px;
+	border-radius: 50%;
+	transition: background-color .2s ease, color .2s ease;
+}
+.wpb.wpb-embedded .wpb-stepper-animated [aria-current="step"] .wpb-step-number {
+	background: var(--wpb-ink);
+	color: #fff;
+}
+.wpb.wpb-embedded .wpb-stepper-animated .wpb-step-done .wpb-step-number {
+	color: #166534;
+	background: #dcfce7;
+}
+.wpb.wpb-embedded .wpb-step-hint {
+	margin: 0;
+	font-size: .85rem;
+	color: var(--wpb-muted);
+}
+.wpb.wpb-embedded .wpb-selection-summary {
+	margin: 0 0 16px;
+	padding: 10px 14px;
+	border: 1px solid var(--wpb-border);
+	border-radius: 8px;
+	background: var(--wpb-cream);
+	overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: reduce) {
+	.wpb.wpb-embedded .wpb-stepper-animated li .wpb-step-number {
+		transition: none;
+	}
+}
+
+.wpb.wpb-embedded .wpb-wizard { box-sizing: border-box; }
+.wpb.wpb-embedded .wpb-stepper-animated button:not(:disabled):hover {
+	background: #f0fdf4;
+}

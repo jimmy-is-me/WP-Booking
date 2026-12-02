@@ -45,6 +45,14 @@
 		const availabilityOnly = root.dataset.wpbMode === 'availability';
 		const part = (name) => Array.from(root.querySelectorAll(`[data-wpb="${name}"]`))
 			.find((node) => node.closest('.wpb[data-wpb-mode]') === root);
+		const frontend = root.classList.contains('wpb-embedded');
+		const panels = new Map(Array.from(root.querySelectorAll('[data-wpb-panel]'))
+			.filter((node) => node.closest('.wpb[data-wpb-mode]') === root)
+			.map((node) => [Number(node.dataset.wpbPanel), node]));
+		const steps = Array.from(root.querySelectorAll('[data-wpb-step]'))
+			.filter((node) => node.closest('.wpb[data-wpb-mode]') === root);
+		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+		let heightMotion, panelMotion;
 		const form = part('form');
 		const services = part('services');
 		const days = part('days');
@@ -59,27 +67,61 @@
 
 		function message(name, value = '') {
 			const node = part(name);
+			if (!node) return;
 			node.textContent = value;
 			node.hidden = !value;
 		}
 
-		function showPhase(number, focus = true) {
-			phase = number;
-			for (const panel of root.querySelectorAll('[data-wpb-panel]')) {
-				panel.hidden = Number(panel.dataset.wpbPanel) !== number;
-				if (!panel.hidden && focus) {
-					panel.querySelector('h3').focus();
-				}
-			}
-			for (const item of root.querySelectorAll('[data-wpb-step]')) {
+		function refreshSteps() {
+			for (const item of steps) {
 				const value = Number(item.dataset.wpbStep);
-				item.classList.toggle('wpb-step-done', value < number);
-				if (value === number) {
-					item.setAttribute('aria-current', 'step');
-				} else {
-					item.removeAttribute('aria-current');
-				}
+				item.classList.toggle('wpb-step-done', value < phase);
+				if (value === phase) item.setAttribute('aria-current', 'step');
+				else item.removeAttribute('aria-current');
+				const back = item.querySelector('[data-wpb-step-back]');
+				if (!back) continue;
+				back.disabled = submitting || phase === 4 || value >= phase;
+				back.querySelector('.wpb-step-number').textContent = value < phase ? '✓' : String(value);
 			}
+		}
+
+		function showPhase(number, focus = true, animate = true) {
+			const panel = panels.get(number);
+			if (!panel) return;
+			const moving = frontend && animate && !wizard.hidden && phase !== number &&
+				!reducedMotion.matches && typeof wizard.animate === 'function';
+			const fromHeight = moving ? wizard.getBoundingClientRect().height : 0;
+			heightMotion?.cancel();
+			panelMotion?.cancel();
+			const direction = number > phase ? 1 : -1;
+			phase = number;
+			for (const next of panels.values()) next.hidden = next !== panel;
+			refreshSteps();
+			if (focus) panel.querySelector('h3').focus({ preventScroll: frontend });
+			if (moving && fromHeight) {
+				const easing = 'cubic-bezier(.19, 1, .22, 1)';
+				heightMotion = wizard.animate({ height: [fromHeight + 'px', wizard.getBoundingClientRect().height + 'px'] }, { duration: 250, easing });
+				panelMotion = panel.animate({
+					opacity: [.35, 1], transform: ['translateX(' + direction * 16 + 'px)', 'translateX(0)'],
+				}, { duration: 250, easing });
+				const mark = number === 4 && panel.querySelector('.wpb-confirm-icon');
+				if (mark) mark.animate({ transform: ['scale(.83)', 'scale(1)'] }, { duration: 250, easing });
+			}
+		}
+
+		for (const item of steps) {
+			const back = item.querySelector('[data-wpb-step-back]');
+			back?.addEventListener('click', () => {
+				const target = Number(item.dataset.wpbStep);
+				if (!submitting && phase !== 4 && target < phase) showPhase(target);
+			});
+		}
+
+		function refreshDateSummary() {
+			if (!frontend || !service) return;
+			message('date-summary', [
+				service.name, service.duration + ' 分鐘', service.price, slot && date + ' ' + slot.label,
+			].filter(Boolean).join(' · '));
 		}
 
 		function clearSlots() {
@@ -87,6 +129,8 @@
 			slot = undefined;
 			slots.replaceChildren();
 			if (contactNext) contactNext.disabled = true;
+			refreshDateSummary();
+			message('slot-hint', date ? '請先選擇可預約時段。' : '請先選擇日期。');
 			message('date-label', date ? `${date} 可預約時段` : '可預約時段');
 			message('slot-message', '請先選擇日期。');
 		}
@@ -120,11 +164,17 @@
 					clearSlots();
 				}
 				dateNext.disabled = false;
+				message('service-hint');
+				refreshDateSummary();
 			});
 			return card;
 		}
 
 		async function loadServices(focus = false, notice = '') {
+			heightMotion?.cancel();
+			panelMotion?.cancel();
+			monthRequest?.abort();
+			slotRequest?.abort();
 			wizard.hidden = true;
 			part('retry').hidden = true;
 			message('calendar-message', '正在載入預約服務…');
@@ -145,7 +195,8 @@
 				dateNext.disabled = true;
 				message('calendar-message');
 				wizard.hidden = false;
-				showPhase(1, focus);
+				message('service-hint', '請先選擇一項服務。');
+				showPhase(1, focus, false);
 			} catch (error) {
 				message('calendar-message', error.message);
 				part('retry').hidden = false;
@@ -235,6 +286,8 @@
 						slot = item;
 						choose(slots, choice);
 						contactNext.disabled = false;
+						refreshDateSummary();
+						message('slot-hint');
 						message('flow-message');
 					});
 					slots.append(choice);
@@ -251,6 +304,7 @@
 		}
 
 		dateNext.addEventListener('click', () => {
+			if (phase !== 1 || !service) return;
 			showPhase(2);
 			if (!month) {
 				const initial = root.dataset.wpbDate;
@@ -273,6 +327,7 @@
 		part('back-service').addEventListener('click', () => showPhase(1));
 		part('back-date')?.addEventListener('click', () => showPhase(2));
 		contactNext?.addEventListener('click', () => {
+			if (phase !== 2 || !slot || !service) return;
 			const byPerson = service.capacity_unit === 'people';
 			part('party-field').hidden = !byPerson;
 			form.elements.party_size.max = byPerson ? slot.remaining : 1;
@@ -306,6 +361,7 @@
 					previousRequest = { signature, id };
 				}
 				submitting = true;
+				refreshSteps();
 				controls.forEach((control) => { control.disabled = true; });
 				form.setAttribute('aria-busy', 'true');
 				submit.textContent = '送出中…';
@@ -347,6 +403,7 @@
 				}
 			} finally {
 				submitting = false;
+				refreshSteps();
 				form.removeAttribute('aria-busy');
 				controls.forEach((control) => { control.disabled = false; });
 				submit.textContent = '送出預約';
