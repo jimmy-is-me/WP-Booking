@@ -71,6 +71,50 @@ function booking_update_download( $reply, string $package, $upgrader, array $con
 	return $reply;
 }
 
+function refresh_booking_plugins_update(): void {
+	if ( ! current_user_can( 'update_plugins' ) ) {
+		wp_die( '您沒有更新外掛的權限。', '', array( 'response' => 403 ) );
+	}
+	check_admin_referer( 'wpb_refresh_plugins_update' );
+
+	$status = 'license';
+	if ( booking_updates_allowed() ) {
+		delete_site_transient( RELEASE_CACHE );
+		delete_site_transient( 'update_plugins' );
+		wp_update_plugins();
+
+		$updates = get_site_transient( 'update_plugins' );
+		$file = plugin_basename( FILE );
+		if ( isset( $updates->response[ $file ] ) ) {
+			$status = 'available';
+		} else {
+			$release = latest_booking_release();
+			$status = ! $release || version_compare( $release['version'], VERSION, '>' ) ? 'unavailable' : 'current';
+		}
+	}
+	$url = is_multisite() ? network_admin_url( 'plugins.php' ) : admin_url( 'plugins.php' );
+	wp_safe_redirect( add_query_arg( 'wpb_update_status', $status, $url ), 303 );
+	exit;
+}
+
+function booking_plugins_update_notice(): void {
+	$screen = get_current_screen();
+	if ( ! $screen || 'plugins' !== $screen->base || ! current_user_can( 'update_plugins' ) ) {
+		return;
+	}
+	$status = read_field( $_GET, 'wpb_update_status' );
+	$messages = array(
+		'available'   => 'WP Booking 有新版可用。請在下方 WP Booking 那一列按「立即更新」。',
+		'current'     => 'WP Booking 已是最新版本。',
+		'unavailable' => '目前無法取得 WP Booking 更新。請稍後重試，若仍失敗，請檢查主機是否能連線至 GitHub。',
+		'license'     => 'WP Booking 更新暫停。請確認 WU Toolbox Modular 已啟用，且授權允許外掛更新。',
+	);
+	if ( isset( $messages[ $status ] ) ) {
+		$class = in_array( $status, array( 'available', 'current' ), true ) ? 'notice-success' : 'notice-warning';
+		echo '<div class="notice ' . esc_attr( $class ) . ' is-dismissible"><p>' . esc_html( $messages[ $status ] ) . '</p></div>';
+	}
+}
+
 function render_booking_license(): void {
 	?>
 	<section class="wpb-admin-card">
@@ -100,3 +144,7 @@ add_action( 'init', static function (): void {
 } );
 add_filter( 'update_plugins_wumetax.com', __NAMESPACE__ . '\booking_update_offer', 10, 3 );
 add_filter( 'upgrader_pre_download', __NAMESPACE__ . '\booking_update_download', 10, 4 );
+
+add_action( 'admin_post_wpb_refresh_plugins_update', __NAMESPACE__ . '\refresh_booking_plugins_update' );
+add_action( 'admin_notices', __NAMESPACE__ . '\booking_plugins_update_notice' );
+add_action( 'network_admin_notices', __NAMESPACE__ . '\booking_plugins_update_notice' );

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: WP Booking
  * Description: 繁體中文線上預約、服務排程、預約管理與電子郵件通知。
- * Version: 1.5.6
+ * Version: 1.5.7
  * Requires at least: 6.5
  * Requires PHP: 7.4
  * Author: Wumetax 末特數位科技
@@ -16,7 +16,7 @@ namespace Wumetax\Booking;
 
 defined( 'ABSPATH' ) || exit;
 
-const VERSION = '1.5.6';
+const VERSION = '1.5.7';
 const FILE    = __FILE__;
 
 require_once __DIR__ . '/includes/schedule.php';

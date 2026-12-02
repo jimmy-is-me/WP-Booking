@@ -24,6 +24,10 @@ function register_booking_role(): void {
 }
 
 function booking_plugin_actions( array $links ): array {
+	if ( current_user_can( 'update_plugins' ) ) {
+		$url = wp_nonce_url( admin_url( 'admin-post.php?action=wpb_refresh_plugins_update' ), 'wpb_refresh_plugins_update' );
+		$links['wpb_check_update'] = '<a href="' . esc_url( $url ) . '">檢查 WP Booking 更新</a>';
+	}
 	if ( current_user_can( 'manage_options' ) ) {
 		$links = array( 'wpb_settings' => '<a href="' . esc_url( admin_url_for( array( 'tab' => 'settings' ) ) ) . '">設定</a>' ) + $links;
 	}
@@ -65,6 +69,7 @@ function booking_plugin_information( $result, string $action, $args ) {
 }
 
 add_filter( 'plugin_action_links_' . plugin_basename( FILE ), __NAMESPACE__ . '\booking_plugin_actions' );
+add_filter( 'network_admin_plugin_action_links_' . plugin_basename( FILE ), __NAMESPACE__ . '\booking_plugin_actions' );
 add_filter( 'plugin_row_meta', __NAMESPACE__ . '\booking_plugin_details_link', 10, 2 );
 add_filter( 'plugins_api', __NAMESPACE__ . '\booking_plugin_information', 10, 3 );
 
