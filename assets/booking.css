@@ -320,8 +320,38 @@
 .wpb.wpb-embedded .wpb-stepper-animated {
 	--wpb-step-circle: 30px;
 	--wpb-step-padding: 6px;
+	--wpb-step-inset: clamp(8px, 2vw, 24px);
+	--wpb-step-start: calc(12.5% + var(--wpb-step-inset) * .75);
+	--wpb-step-progress: 0%;
+	position: relative;
+	isolation: isolate;
 	gap: 0;
-	padding-block: 10px;
+	padding: 10px var(--wpb-step-inset);
+}
+.wpb.wpb-embedded .wpb-stepper-animated:has([data-wpb-step="2"][aria-current="step"]) {
+	--wpb-step-progress: 33.333%;
+}
+.wpb.wpb-embedded .wpb-stepper-animated:has([data-wpb-step="3"][aria-current="step"]) {
+	--wpb-step-progress: 66.667%;
+}
+.wpb.wpb-embedded .wpb-stepper-animated:has([data-wpb-step="4"][aria-current="step"]),
+.wpb.wpb-embedded .wpb-stepper-animated.wpb-stepper-short:has([data-wpb-step="2"][aria-current="step"]) {
+	--wpb-step-progress: 100%;
+}
+.wpb.wpb-embedded .wpb-stepper-animated.wpb-stepper-short {
+	--wpb-step-start: calc(25% + var(--wpb-step-inset) * .5);
+}
+.wpb.wpb-embedded .wpb-stepper-animated::after {
+	content: "";
+	position: absolute;
+	inset-block-start: calc(10px + var(--wpb-step-padding) + var(--wpb-step-circle) / 2 - 1px);
+	inset-inline: var(--wpb-step-start);
+	height: 2px;
+	background: linear-gradient(to right, #86c69c var(--wpb-step-progress), var(--wpb-border) var(--wpb-step-progress));
+	pointer-events: none;
+}
+.wpb.wpb-embedded .wpb-stepper-animated:dir(rtl)::after {
+	background: linear-gradient(to left, #86c69c var(--wpb-step-progress), var(--wpb-border) var(--wpb-step-progress));
 }
 .wpb.wpb-embedded .wpb-stepper-animated li {
 	position: relative;
@@ -334,19 +364,6 @@
 	background: transparent;
 	text-align: center;
 }
-.wpb.wpb-embedded .wpb-stepper-animated li:not(:last-child)::after {
-	content: "";
-	position: absolute;
-	inset-block-start: calc(var(--wpb-step-padding) + var(--wpb-step-circle) / 2 - 1px);
-	inset-inline-start: 50%;
-	width: 100%;
-	height: 2px;
-	background: var(--wpb-border);
-	pointer-events: none;
-}
-.wpb.wpb-embedded .wpb-stepper-animated .wpb-step-done:not(:last-child)::after {
-	background: #86c69c;
-}
 .wpb.wpb-embedded .wpb-stepper-animated button {
 	display: grid;
 	position: relative;
@@ -356,7 +373,7 @@
 	gap: 4px;
 	min-height: 44px;
 	padding: var(--wpb-step-padding) 2px;
-	background: transparent;
+	background: transparent !important;
 	box-shadow: none;
 	border: 0;
 	border-radius: 6px;
@@ -417,12 +434,13 @@
 	background: #bbf7d0;
 }
 @media (max-width: 600px) {
-	.wpb.wpb-embedded .wpb-stepper-animated { --wpb-step-circle: 24px; }
+	.wpb.wpb-embedded .wpb-stepper-animated { --wpb-step-circle: 24px; --wpb-step-inset: 4px; }
 }
 
 /* A theme's list markers and decorative pseudo-elements are not part of the wizard. */
 .wpb.wpb-embedded :is(.wpb-header, .wpb-wizard, .wpb-stepper-animated)::before,
-.wpb.wpb-embedded :is(.wpb-header, .wpb-wizard, .wpb-stepper-animated)::after,
+.wpb.wpb-embedded :is(.wpb-header, .wpb-wizard)::after,
+.wpb.wpb-embedded .wpb-stepper-animated li::after,
 .wpb.wpb-embedded .wpb-stepper-animated :is(li, button)::before,
 .wpb.wpb-embedded .wpb-stepper-animated button::after {
 	content: none;
