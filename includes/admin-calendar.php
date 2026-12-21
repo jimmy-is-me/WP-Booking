@@ -308,11 +308,12 @@ function render_availability_form( DateTimeImmutable $day ): void {
 					<option value="restore">解除整天停約</option>
 					<option value="block">封鎖指定時段</option>
 					<option value="clear">清除時段封鎖</option>
+				<option value="hours"><?php esc_html_e( '指定日期營業時間', 'wp-booking' ); ?></option>
 				</select></label>
-				<label data-wpb-block-hours>封鎖時段<input name="hours" maxlength="300" placeholder="09:30-10:30, 14:00-15:00"></label>
+				<label data-wpb-block-hours><?php esc_html_e( '調整時段', 'wp-booking' ); ?><input name="hours" maxlength="300" placeholder="09:30-10:30, 14:00-15:00"></label>
 			</div>
 			<p>最多一次調整 31 天。解除整天停約會恢復該日原本的營業設定，個別時段封鎖可另行清除。</p>
-			<button class="wpb-admin-btn wpb-admin-primary" type="submit">套用日期設定</button>
+			<label><input type="checkbox" name="acknowledge" value="1"><?php esc_html_e( '我了解日期範圍內原有預約將照原時段保留。', 'wp-booking' ); ?></label><button class="wpb-admin-btn wpb-admin-primary" type="submit">套用日期設定</button>
 		</form>
 	</section>
 	<?php
@@ -324,15 +325,25 @@ function save_availability( array $posted ) {
 	$to = calendar_date( read_field( $posted, 'to' ), $timezone );
 	$mode = read_field( $posted, 'mode' );
 	if ( ! $from || ! $to || $to < $from || $to >= $from->modify( '+31 days' )
-		|| ! in_array( $mode, array( 'close', 'restore', 'block', 'clear' ), true ) ) {
+		|| ! in_array( $mode, array( 'close', 'restore', 'block', 'clear', 'hours' ), true ) ) {
 		return new \WP_Error( 'wpb_availability', '請選擇有效的起訖日期與調整方式。一次最多調整 31 天。' );
 	}
 	$raw = read_field( $posted, 'hours' );
-	$hours = 'block' === $mode && strlen( $raw ) <= 300 ? parse_hours( $raw ) : array();
-	if ( 'block' === $mode && ( is_wp_error( $hours ) || ! $hours ) ) {
+	$hours = in_array( $mode, array( 'block', 'hours' ), true ) && strlen( $raw ) <= 300 ? parse_hours( $raw ) : array();
+	if ( in_array( $mode, array( 'block', 'hours' ), true ) && ( is_wp_error( $hours ) || ! $hours ) ) {
 		return new \WP_Error( 'wpb_block_hours', '請輸入以 15 分鐘為單位的封鎖時段，例如 09:30-10:30。' );
 	}
-	return with_calendar_lock( static function () use ( $from, $to, $mode, $hours ) {
+	return with_calendar_lock( static function () use ( $from, $to, $mode, $hours, $posted ) {
+		global $wpdb;
+		if ( in_array( $mode, array( 'close', 'block', 'hours' ), true ) && '1' !== read_field( $posted, 'acknowledge' ) ) {
+			$active = $wpdb->get_var( $wpdb->prepare(
+				'SELECT COUNT(*) FROM ' . booking_table() . " WHERE starts_at < %d AND ends_at > %d AND (status = 'confirmed' OR (status = 'pending' AND (hold_until = 0 OR hold_until > %d)))",
+				$to->modify( 'tomorrow' )->getTimestamp(), $from->getTimestamp(), time()
+			) );
+			if ( (int) $active > 0 ) {
+				return new \WP_Error( 'wpb_availability_existing', __( '日期範圍內已有有效預約。請勾選確認保留原有預約後再套用。', 'wp-booking' ) );
+			}
+		}
 		$current = settings();
 		$updated = $current;
 		$closed = array_fill_keys( $current['closed'], true );
@@ -348,12 +359,15 @@ function save_availability( array $posted ) {
 				case 'block':
 					$updated['blocked_hours'][ $date ] = $hours;
 					break;
+				case 'hours':
+					$updated['date_hours'][ $date ] = $hours;
+					break;
 				case 'clear':
 					unset( $updated['blocked_hours'][ $date ] );
 					break;
 			}
 		}
-		if ( count( $closed ) > 366 || count( $updated['blocked_hours'] ) > 366 ) {
+		if ( count( $closed ) > 366 || count( $updated['blocked_hours'] ) > 366 || count( $updated['date_hours'] ) > 90 ) {
 			return new \WP_Error( 'wpb_availability_limit', '整天停約與時段封鎖各最多保留 366 個日期。' );
 		}
 		$updated['closed'] = array_keys( $closed );

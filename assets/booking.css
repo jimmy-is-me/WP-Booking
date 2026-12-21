@@ -471,3 +471,6 @@
 .wpb .wpb-inline-button,.wpb.wpb-inline-button { display:inline-block; padding:0; width:auto; margin:0; background:transparent; }
 .wpb .wpb-service-image { width:64px; height:48px; object-fit:cover; border-radius:8px; }
 .wpb .wpb-service-select { width:100%; min-height:44px; padding:8px; border:1px solid var(--wpb-border); border-radius:8px; }
+.wpb :is(.wpb-days,.wpb-slots)[aria-busy="true"]::before { content:""; grid-column:1/-1; height:76px; border-radius:8px; background:linear-gradient(90deg,#f3f4f6 25%,#e5e7eb 50%,#f3f4f6 75%); background-size:200% 100%; animation:wpb-loading 1.4s ease-in-out infinite; }
+@keyframes wpb-loading { to { background-position:-200% 0; } }
+@media(prefers-reduced-motion:reduce){.wpb :is(.wpb-days,.wpb-slots)[aria-busy="true"]::before{animation:none}}

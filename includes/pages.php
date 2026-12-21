@@ -53,7 +53,7 @@ function activate_booking( bool $network = false ): void {
 	$fresh = ! get_option( SCHEMA_OPTION );
 	install_schema();
 	ensure_default_pages();
-	if ( $fresh && ! get_option( 'wpb_wizard_done' ) && ! $network && ! wp_doing_ajax() && ! is_network_admin() && empty( $_REQUEST['activate-multi'] ) && 'activate-selected' !== ( $_REQUEST['action'] ?? '' ) ) {
+	if ( $fresh && ! get_option( 'wpb_wizard_done' ) && ! $network && ! ( defined( 'WP_CLI' ) && WP_CLI ) && ! wp_doing_ajax() && ! is_network_admin() && empty( $_REQUEST['activate-multi'] ) && 'activate-selected' !== ( $_REQUEST['action'] ?? '' ) ) {
 		set_transient( 'wpb_wizard_redirect_' . get_current_user_id(), 1, 300 );
 	}
 }

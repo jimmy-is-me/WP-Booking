@@ -309,7 +309,7 @@ function handle_admin(): void {
 			$tab = 'settings';
 			$result = wp_mail( booking_admin_email(), 'WP Booking 測試通知', '這是您在預約管理後台要求寄出的測試信。' )
 				? true : new WP_Error( 'wpb_mail', 'WordPress 未接受測試信，請檢查網站 SMTP 設定。' );
-			if ( true === $result ) { update_option( 'wpb_test_mail_at', time(), false ); }
+			if ( true === $result ) { update_option( 'wpb_test_mail_at', time(), false ); update_option( 'wpb_test_mail_email', booking_admin_email(), false ); }
 			break;
 		case 'resend':
 			$tab = 'bookings';

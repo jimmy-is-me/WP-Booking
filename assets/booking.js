@@ -128,6 +128,7 @@
 			slotRequest?.abort();
 			slot = undefined;
 			slots.replaceChildren();
+			slots.removeAttribute('aria-busy');
 			if (contactNext) contactNext.disabled = true;
 			refreshDateSummary();
 			message('slot-hint', date ? '請先選擇可預約時段。' : '請先選擇日期。');
@@ -272,6 +273,7 @@
 			part('next').disabled = month >= limits.max.slice(0, 7);
 			part('retry-month').hidden = true;
 			days.replaceChildren();
+			days.setAttribute('aria-busy', 'true');
 			message('month-message', '正在查詢月曆…');
 			try {
 				const calendar = await request(root.dataset.wpbMonth, { service: service.id, month }, { signal: controller.signal });
@@ -282,6 +284,7 @@
 					date = undefined;
 					clearSlots();
 				}
+				days.removeAttribute('aria-busy');
 				renderDays(calendar.days);
 				message('month-message', Object.values(calendar.days).includes('available') ? '' : '本月沒有可預約的日期。');
 				if (date && !slot) {
@@ -289,6 +292,7 @@
 				}
 			} catch (error) {
 				if (!controller.signal.aborted) {
+					days.removeAttribute('aria-busy');
 					message('month-message', error.message);
 					part('retry-month').hidden = false;
 				}
@@ -299,12 +303,14 @@
 			clearSlots();
 			const controller = new AbortController();
 			slotRequest = controller;
+			slots.setAttribute('aria-busy', 'true');
 			message('slot-message', '正在查詢可預約時段…');
 			try {
 				const available = await request(root.dataset.wpbSlots, { service: service.id, date }, { signal: controller.signal });
 				if (controller.signal.aborted) {
 					return;
 				}
+				slots.removeAttribute('aria-busy');
 				message('slot-message', available.slots.length ? '' : '當天已無可預約時段，請選擇其他日期。');
 				let previousPeriod;
 				for (const item of available.slots) {
@@ -336,6 +342,7 @@
 				}
 			} catch (error) {
 				if (!controller.signal.aborted) {
+					slots.removeAttribute('aria-busy');
 					message('slot-message', error.message);
 					const retry = makeChoice('重新查詢時段', 'wpb-button wpb-secondary');
 					retry.removeAttribute('aria-pressed');
@@ -424,6 +431,7 @@
 					待確認: '預約已登記，請等候店家確認。',
 					已確認: '預約已登記，請依預約時段出席。',
 				};
+				part('result').querySelector('h3').textContent = confirmation.status === '已確認' ? '預約已確認' : '預約申請已送出';
 				message('result-message', descriptions[confirmation.status] || '請查看目前的預約狀態。');
 				message('result-party', String(confirmation.party_size));
 				part('result').querySelector('[data-wpb-qr]').dispatchEvent(new CustomEvent('wpb:receipt', { detail: confirmation.receipt }));

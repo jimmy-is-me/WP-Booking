@@ -80,7 +80,7 @@
 		const { mode, from, to, hours } = availability.elements;
 		const label = availability.querySelector('[data-wpb-block-hours]');
 		const syncMode = () => {
-			const block = mode.value === 'block';
+			const block = ['block','hours'].includes(mode.value);
 			label.hidden = !block;
 			hours.disabled = !block;
 			hours.required = block;

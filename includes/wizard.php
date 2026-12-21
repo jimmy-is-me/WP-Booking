@@ -223,7 +223,7 @@ function render_setup_checklist(): void {
 		'settings' => array( (bool) array_filter( $config['week'] ), __( '已設定營業時間', 'wp-booking' ) ),
 		'pages' => array( $page && 'publish' === $page->post_status, __( '預約頁已發佈', 'wp-booking' ) ),
 		'wizard' => array( (bool) is_email( $config['notify_email'] ), __( '已填通知信箱', 'wp-booking' ) ),
-		'notifications' => array( (bool) get_option( 'wpb_test_mail_at' ), __( '已寄送測試信', 'wp-booking' ) ),
+		'notifications' => array( (bool) get_option( 'wpb_test_mail_at' ) && booking_admin_email() === get_option( 'wpb_test_mail_email' ), __( '已寄送測試信', 'wp-booking' ) ),
 	);
 	$done = count( array_filter( $checks, static function ( $item ) { return $item[0]; } ) );
 	?>
