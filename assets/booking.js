@@ -128,6 +128,7 @@
 			slotRequest?.abort();
 			slot = undefined;
 			slots.replaceChildren();
+			slots.removeAttribute('aria-busy');
 			if (contactNext) contactNext.disabled = true;
 			refreshDateSummary();
 			message('slot-hint', date ? '請先選擇可預約時段。' : '請先選擇日期。');
@@ -146,7 +147,13 @@
 			const info = document.createElement('span');
 			info.className = 'wpb-service-meta';
 			info.textContent = `${entry.duration} 分鐘${entry.price ? ` · ${entry.price}` : ''}`;
-			card.append(icon, title, info);
+			if (entry.image) {
+				const image = document.createElement('img');
+				image.src = entry.image; image.alt = ''; image.className = 'wpb-service-image'; image.loading = 'lazy';
+				card.append(image);
+			} else { card.append(icon); }
+			card.append(title, info);
+			if (entry.label) { const badge = document.createElement('span'); badge.className = 'wpb-badge'; badge.textContent = entry.label; card.append(badge); }
 			if (entry.description) {
 				const desc = document.createElement('span');
 				desc.className = 'wpb-service-description';
@@ -192,11 +199,38 @@
 				message('flow-message', notice);
 				message('timezone', `網站時區 ${calendar.timezone}`);
 				services.replaceChildren(...calendar.services.map(serviceCard));
+				if (root.dataset.wpbServiceView === 'select') {
+					const select = document.createElement('select');
+					select.className = 'wpb-service-select';
+					select.setAttribute('aria-label','選擇服務');
+					const placeholder = document.createElement('option');
+					placeholder.value = ''; placeholder.textContent = '請選擇服務'; select.append(placeholder);
+					for (const entry of calendar.services) {
+						const option = document.createElement('option');
+						option.value = entry.id; option.textContent = entry.name + ' · ' + entry.duration + ' 分鐘';
+						select.append(option);
+					}
+					const cards = Array.from(services.children);
+					cards.forEach(card => { card.hidden = true; });
+					select.addEventListener('change', () => {
+						const index = calendar.services.findIndex(entry => entry.id === select.value);
+						if (index >= 0) cards[index].click();
+						else { service = undefined; dateNext.disabled = true; }
+						cards.forEach((card, i) => { card.hidden = i !== index; });
+					});
+					services.append(select);
+				}
 				dateNext.disabled = true;
 				message('calendar-message');
 				wizard.hidden = false;
 				message('service-hint', '請先選擇一項服務。');
 				showPhase(1, focus, false);
+				const preset = calendar.services.findIndex(entry => entry.id === root.dataset.wpbService);
+				if (preset >= 0) {
+					services.children[preset].click();
+					if (root.dataset.wpbServiceView === 'select') { services.lastElementChild.value = calendar.services[preset].id; services.children[preset].hidden = false; }
+					dateNext.click();
+				}
 			} catch (error) {
 				message('calendar-message', error.message);
 				part('retry').hidden = false;
@@ -215,6 +249,7 @@
 				const status = availability[key] || 'outside';
 				const choice = makeChoice(String(day.getUTCDate()), `wpb-day wpb-${status}`);
 				choice.title = dayLabels[status];
+				if (key === defaults.min) choice.setAttribute('aria-current', 'date');
 				choice.setAttribute('aria-label', `${key} ${dayLabels[status]}`);
 				choice.setAttribute('aria-pressed', String(key === date));
 				choice.disabled = status !== 'available';
@@ -238,6 +273,7 @@
 			part('next').disabled = month >= limits.max.slice(0, 7);
 			part('retry-month').hidden = true;
 			days.replaceChildren();
+			days.setAttribute('aria-busy', 'true');
 			message('month-message', '正在查詢月曆…');
 			try {
 				const calendar = await request(root.dataset.wpbMonth, { service: service.id, month }, { signal: controller.signal });
@@ -248,6 +284,7 @@
 					date = undefined;
 					clearSlots();
 				}
+				days.removeAttribute('aria-busy');
 				renderDays(calendar.days);
 				message('month-message', Object.values(calendar.days).includes('available') ? '' : '本月沒有可預約的日期。');
 				if (date && !slot) {
@@ -255,6 +292,7 @@
 				}
 			} catch (error) {
 				if (!controller.signal.aborted) {
+					days.removeAttribute('aria-busy');
 					message('month-message', error.message);
 					part('retry-month').hidden = false;
 				}
@@ -265,14 +303,24 @@
 			clearSlots();
 			const controller = new AbortController();
 			slotRequest = controller;
+			slots.setAttribute('aria-busy', 'true');
 			message('slot-message', '正在查詢可預約時段…');
 			try {
 				const available = await request(root.dataset.wpbSlots, { service: service.id, date }, { signal: controller.signal });
 				if (controller.signal.aborted) {
 					return;
 				}
+				slots.removeAttribute('aria-busy');
 				message('slot-message', available.slots.length ? '' : '當天已無可預約時段，請選擇其他日期。');
+				let previousPeriod;
 				for (const item of available.slots) {
+					const hour = Number(item.label.slice(0, 2));
+					const period = hour < 12 ? '上午' : hour < 18 ? '下午' : '晚上';
+					if (period !== previousPeriod) {
+						const heading = document.createElement('h5');
+						heading.className = 'wpb-slot-period'; heading.textContent = period;
+						slots.append(heading); previousPeriod = period;
+					}
 					if (availabilityOnly) {
 						const label = document.createElement('span');
 						label.className = 'wpb-slot wpb-slot-label';
@@ -294,6 +342,7 @@
 				}
 			} catch (error) {
 				if (!controller.signal.aborted) {
+					slots.removeAttribute('aria-busy');
 					message('slot-message', error.message);
 					const retry = makeChoice('重新查詢時段', 'wpb-button wpb-secondary');
 					retry.removeAttribute('aria-pressed');
@@ -382,9 +431,29 @@
 					待確認: '預約已登記，請等候店家確認。',
 					已確認: '預約已登記，請依預約時段出席。',
 				};
+				part('result').querySelector('h3').textContent = confirmation.status === '已確認' ? '預約已確認' : '預約申請已送出';
 				message('result-message', descriptions[confirmation.status] || '請查看目前的預約狀態。');
 				message('result-party', String(confirmation.party_size));
 				part('result').querySelector('[data-wpb-qr]').dispatchEvent(new CustomEvent('wpb:receipt', { detail: confirmation.receipt }));
+				const manage = part('manage-result');
+				if (manage) { manage.hidden = !confirmation.manage; if (confirmation.manage) manage.href = confirmation.manage; }
+				const google = part('google-calendar');
+				const ics = part('download-ics');
+				if (google && ics) {
+					google.hidden = ics.hidden = !confirmation.calendar;
+					if (confirmation.calendar) {
+						const stamp = time => new Date(time * 1000).toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z/,'Z');
+						const start = stamp(confirmation.calendar.start), end = stamp(confirmation.calendar.end);
+						const url = new URL('https://calendar.google.com/calendar/render');
+						url.search = new URLSearchParams({ action: 'TEMPLATE', text: confirmation.service, dates: start + '/' + end });
+						google.href = url.href;
+						ics.onclick = () => {
+							const safe = value => String(value).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/([,;])/g,'\\$1');
+							const body = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//WUMETAX//WP Booking//ZH','BEGIN:VEVENT','UID:' + safe(confirmation.reference) + '@wp-booking','DTSTAMP:' + stamp(Date.now()/1000),'DTSTART:' + start,'DTEND:' + end,'SUMMARY:' + safe(confirmation.service),'END:VEVENT','END:VCALENDAR',''].join('\r\n');
+							const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([body], {type:'text/calendar;charset=utf-8'})); link.download = 'WP-Booking.ics'; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+						};
+					}
+				}
 				form.reset();
 				previousRequest = undefined;
 				showPhase(4);
@@ -429,3 +498,4 @@
 		init();
 	}
 })();
+

@@ -20,6 +20,9 @@ function maybe_install_schema(): void {
 	if ( SCHEMA_VERSION !== (int) get_option( SCHEMA_OPTION ) ) {
 		install_schema();
 	}
+	if ( is_admin() && current_user_can( 'manage_options' ) && PAGES_VERSION !== (int) get_option( 'wpb_pages_version' ) ) {
+		ensure_default_pages();
+	}
 }
 
 function install_schema(): void {
@@ -356,7 +359,7 @@ function change_status( int $id, string $next, string $credential = '' ) {
 	if ( is_wp_error( $result ) ) {
 		return $result;
 	}
-	if ( in_array( $next, array( 'confirmed', 'cancelled', 'expired' ), true ) ) {
+	if ( in_array( $next, array( 'confirmed', 'cancelled', 'expired', 'completed' ), true ) ) {
 		send_notice( $result['booking'], 'cancelled' === $next && '' !== $credential ? booking_admin_email() : '', $next );
 	}
 	return $result['booking'];
@@ -372,4 +375,5 @@ function booking_time( array $booking ): string {
 function booking_price( $price ): string {
 	return null === $price ? '未設定' : 'NT$ ' . number_format_i18n( (int) $price );
 }
+
 

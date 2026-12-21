@@ -39,15 +39,17 @@ jobs:
 
           find includes -name '*.php' -print0 | xargs -0 -n1 php -l
           php -l wp-booking.php
+          php -l uninstall.php
           php tests/shared-license.php
           php tests/capacity.php
           php tests/contact-fields.php
+          php tests/pages-wizard.php
           for js in assets/*.js; do node --check "$js"; done
           node tests/stepper.js
 
           stage=$(mktemp -d)
           mkdir -p "$stage/wp-booking"
-          cp -r wp-booking.php includes assets README.md "$stage/wp-booking/"
+          cp -r wp-booking.php uninstall.php includes assets README.md CHANGELOG.md "$stage/wp-booking/"
 
           (cd "$stage" && zip -qr "$RUNNER_TEMP/wp-booking.zip" wp-booking)
           unzip -tq "$RUNNER_TEMP/wp-booking.zip"
@@ -59,3 +61,4 @@ jobs:
 
           gh release create "$tag" --verify-tag --title "WP Booking $tag" --generate-notes \
             "$RUNNER_TEMP/wp-booking.zip"
+

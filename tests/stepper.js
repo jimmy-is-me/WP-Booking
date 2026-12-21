@@ -59,12 +59,14 @@ function widget(mode) {
 (async () => {
 	const booking = widget('booking');
 	const availability = widget('availability');
+	const preset = widget('booking');
+	preset.root.dataset.wpbService = 'a';
 	const reducedMotion = { matches: false };
 	vm.runInNewContext(fs.readFileSync(require.resolve('../assets/booking.js'), 'utf8'), {
 		window: { location: { href: 'https://example.test/' }, matchMedia: () => reducedMotion },
 		document: {
 			readyState: 'complete',
-			querySelectorAll: () => [availability.root, booking.root],
+			querySelectorAll: () => [availability.root, booking.root, preset.root],
 			createElement: element, createDocumentFragment: element,
 		},
 		URL, AbortController,
@@ -76,6 +78,7 @@ function widget(mode) {
 		}),
 	});
 	await new Promise(setImmediate);
+	assert.equal(preset.panels[1].hidden, false, 'Specified open service proceeds to date.');
 	booking.parts.get('services').children[0].click();
 	booking.parts.get('date-next').click();
 	assert.equal(booking.panels[1].hidden, false);
@@ -92,3 +95,4 @@ function widget(mode) {
 	assert.equal(availability.panels[1].hidden, false);
 	assert.equal(availability.parts.get('wizard').animations.length, 0);
 })().catch((error) => { console.error(error); process.exitCode = 1; });
+

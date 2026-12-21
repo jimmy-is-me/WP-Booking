@@ -1,0 +1,65 @@
+name: Validate WP Booking
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['7.4', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: |
+          find includes tests -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -l wp-booking.php
+          php -l uninstall.php
+          for test in tests/*.php; do php "$test"; done
+          for js in assets/*.js; do node --check "$js"; done
+          node tests/stepper.js
+      - name: Build test ZIP
+        run: |
+          mkdir -p /tmp/wp-booking
+          cp -r wp-booking.php uninstall.php includes assets README.md CHANGELOG.md /tmp/wp-booking/
+          (cd /tmp && zip -qr "$GITHUB_WORKSPACE/wp-booking.zip" wp-booking)
+          unzip -tq wp-booking.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wp-booking-php-${{ matrix.php }}
+          path: wp-booking.zip
+  wordpress-smoke:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wpbooking
+        ports:
+          - 3306:3306
+        options: --health-cmd="mysqladmin ping -h localhost -proot" --health-interval=10s --health-timeout=5s --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '7.4'
+          extensions: mysqli
+          tools: wp-cli
+          coverage: none
+      - name: WordPress 6.5 activation and settings smoke
+        run: |
+          wp core download --version=6.5 --path=/tmp/wpbooking --quiet
+          wp config create --path=/tmp/wpbooking --dbname=wpbooking --dbuser=root --dbpass=root --dbhost=127.0.0.1:3306 --quiet
+          wp core install --path=/tmp/wpbooking --url=http://localhost --title=Booking --admin_user=admin --admin_password=temporary-test-password --admin_email=admin@example.test --skip-email
+          mkdir -p /tmp/wpbooking/wp-content/plugins/wp-booking
+          cp -r wp-booking.php uninstall.php includes assets /tmp/wpbooking/wp-content/plugins/wp-booking/
+          wp plugin activate wp-booking --path=/tmp/wpbooking --user=admin
+          wp eval-file tests/integration/wp-smoke.php --path=/tmp/wpbooking --user=admin
