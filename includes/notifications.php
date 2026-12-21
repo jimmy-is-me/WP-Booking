@@ -65,6 +65,8 @@ function notice_types(): array {
 		'resent'       => '最新預約通知',
 		'created'      => '新預約',
 		'confirmed'    => '預約確認',
+		'completed'    => __( '預約完成', 'wp-booking' ),
+		'requested'    => __( '預約申請', 'wp-booking' ),
 		'cancelled'    => '預約取消',
 		'expired'      => '待確認逾時',
 		'moved'        => '預約改期',
@@ -79,6 +81,9 @@ function booking_attendance( array $booking ): string {
 
 function send_notice( array $booking, string $admin_email = '', string $kind = 'created', array $before = array(), int $due = 0 ): bool {
 	$status = status_labels()[ $booking['status'] ];
+	$preference_kind = 'created' === $kind && 'pending' === $booking['status'] ? 'requested' : $kind;
+	$preferences = notification_settings()[ $preference_kind ] ?? array();
+	if ( isset( $preferences['enabled'] ) && ! $preferences['enabled'] && 'resent' !== $kind ) { return true; }
 	$type = notice_types()[ $kind ];
 	$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 	$summary = "預約編號：{$booking['reference']}\n服務：{$booking['service_name']}\n時段：" . booking_time( $booking ) . "\n狀態：{$status}";
@@ -110,6 +115,7 @@ function send_notice( array $booking, string $admin_email = '', string $kind = '
 		if ( in_array( $booking['status'], array( 'pending', 'confirmed' ), true ) && (int) $booking['starts_at'] > time() ) {
 			$message .= "\n\n管理預約與下載行事曆：" . management_link( $booking );
 		}
+		$message .= "\n\n" . __( '線上預約：', 'wp-booking' ) . get_booking_page_url();
 		$recorded = deliver_notice( $booking, $kind, 'customer', $booking['customer_email'], "[{$site}] {$type} {$booking['reference']}", $message, $due );
 	}
 	if ( is_email( $admin_email ) ) {
@@ -122,6 +128,13 @@ function send_notice( array $booking, string $admin_email = '', string $kind = '
 function deliver_notice( array $booking, string $kind, string $recipient, string $email, string $subject, string $body, int $due = 0 ): bool {
 	global $wpdb;
 	$table = notice_table();
+	$preference_kind = 'created' === $kind && 'pending' === $booking['status'] ? 'requested' : $kind;
+	$template = notification_settings()[ $preference_kind ]['template'] ?? '';
+	if ( $template ) {
+		$original = $body;
+		$body = strtr( $template, array( '{site}' => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ), '{type}' => notice_types()[ $preference_kind ], '{reference}' => $booking['reference'], '{body}' => $original ) );
+		if ( false === strpos( $template, '{body}' ) ) { $body .= "\n\n" . $original; }
+	}
 	$claimed = $wpdb->query( $wpdb->prepare(
 		"INSERT IGNORE INTO {$table} (booking_id, revision, kind, recipient, due_at, sent_at, state) VALUES (%d, %d, %s, %s, %d, %d, 'sending')",
 		$booking['id'], $booking['revision'], $kind, $recipient, $due, time()
@@ -249,8 +262,56 @@ function render_booking_health(): void {
 		<?php endif; ?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<?php admin_form_fields( 'test_mail', 'wpb-test-mail' ); ?>
-			<button class="wpb-admin-btn" type="submit">寄測試信到我的帳號信箱</button>
+			<button class="wpb-admin-btn" type="submit">寄測試信到通知信箱</button>
 		</form>
+	</section>
+	<?php
+}
+
+
+function notification_settings(): array {
+	return (array) get_option( 'wpb_notification_settings', array() );
+}
+
+function save_notification_settings( array $posted ) {
+	$config = array();
+	foreach ( notice_types() as $kind => $label ) {
+		$row = (array) ( $posted['notice'][ $kind ] ?? array() );
+		$template = sanitize_textarea_field( read_field( $row, 'template' ) );
+		if ( strlen( $template ) > 6000 ) { return new \WP_Error( 'wpb_notice_template', __( '通知模板過長，請縮短至 6000 位元組以內。', 'wp-booking' ) ); }
+		$config[ $kind ] = array( 'enabled' => '1' === read_field( $row, 'enabled' ), 'template' => $template );
+	}
+	update_option( 'wpb_notification_settings', $config, false );
+	return true;
+}
+
+function render_notification_center(): void {
+	global $wpdb;
+	render_booking_health();
+	$settings = notification_settings();
+	?>
+	<section class="wpb-admin-card"><h2><?php esc_html_e( '通知範本與開關', 'wp-booking' ); ?></h2>
+		<p><?php esc_html_e( '範本為純文字。可用變數：{site}、{type}、{reference}、{body}。原始安全管理連結與預約摘要會保留；手動重寄可獨立設定。', 'wp-booking' ); ?></p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<?php admin_form_fields( 'notification_settings', 'wpb-notification-settings' ); ?>
+			<?php foreach ( notice_types() as $kind => $label ) : ?>
+				<details><summary><?php echo esc_html( $label ); ?></summary>
+					<label><input type="checkbox" name="notice[<?php echo esc_attr( $kind ); ?>][enabled]" value="1" <?php checked( $settings[ $kind ]['enabled'] ?? true ); ?>><?php esc_html_e( '啟用通知', 'wp-booking' ); ?></label>
+					<label><?php esc_html_e( '郵件內文（留空使用原本範本）', 'wp-booking' ); ?><textarea rows="4" maxlength="2000" name="notice[<?php echo esc_attr( $kind ); ?>][template]" placeholder="{body}"><?php echo esc_textarea( $settings[ $kind ]['template'] ?? '' ); ?></textarea></label>
+					<pre class="wpb-template-preview" aria-live="polite"></pre>
+				</details>
+			<?php endforeach; ?>
+			<button class="wpb-admin-btn wpb-admin-primary"><?php esc_html_e( '儲存通知設定', 'wp-booking' ); ?></button>
+		</form>
+	</section>
+	<section class="wpb-admin-card"><h2><?php esc_html_e( '最近 50 筆寄送紀錄', 'wp-booking' ); ?></h2>
+		<p><?php esc_html_e( '已接受代表 WordPress 寄信系統接受，並非確認收件。', 'wp-booking' ); ?></p>
+		<div style="overflow:auto"><table class="widefat striped"><thead><tr><th><?php esc_html_e( '預約', 'wp-booking' ); ?></th><th><?php esc_html_e( '類型', 'wp-booking' ); ?></th><th><?php esc_html_e( '時間', 'wp-booking' ); ?></th><th><?php esc_html_e( '對象', 'wp-booking' ); ?></th><th><?php esc_html_e( '狀態', 'wp-booking' ); ?></th></tr></thead><tbody>
+		<?php $rows = $wpdb->get_results( 'SELECT booking_id, kind, recipient, sent_at, state, detail FROM ' . notice_table() . ' ORDER BY id DESC LIMIT 50', ARRAY_A );
+		foreach ( (array) $rows as $row ) : ?>
+			<tr><td><a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'bookings', 'booking' => $row['booking_id'] ) ) ); ?>"><?php echo esc_html( $row['booking_id'] ); ?></a></td><td><?php echo esc_html( notice_types()[ $row['kind'] ] ?? $row['kind'] ); ?></td><td><?php echo esc_html( wp_date( 'Y/m/d H:i', (int) $row['sent_at'] ) ); ?></td><td><?php echo esc_html( 'admin' === $row['recipient'] ? __( '店家', 'wp-booking' ) : __( '顧客', 'wp-booking' ) ); ?></td><td><?php echo esc_html( ( array( 'accepted' => '已接受', 'failed' => '失敗', 'sending' => '寄送中', 'skipped' => '略過' )[ $row['state'] ] ?? $row['state'] ) . ' ' . $row['detail'] ); ?></td></tr>
+		<?php endforeach; ?>
+		</tbody></table></div>
 	</section>
 	<?php
 }

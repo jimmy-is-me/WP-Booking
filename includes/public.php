@@ -61,6 +61,8 @@ function calendar_response(): array {
 				'id'           => $id,
 				'name'         => $service['name'],
 				'description'  => $service['description'],
+				'image' => wp_get_attachment_image_url( (int) ( $service['image_id'] ?? 0 ), 'thumbnail' ) ?: '',
+				'label' => $service['label'] ?? '',
 				'duration'     => (int) $service['duration'],
 				'price'        => isset( $service['price'] ) ? booking_price( $service['price'] ) : null,
 				'capacity_unit' => $service['capacity_unit'] ?? 'bookings',
@@ -307,6 +309,8 @@ function create_booking_response( WP_REST_Request $request, string $rate_key = '
 	return new WP_REST_Response( array(
 		'reference' => $booking['reference'],
 		'receipt' => receipt_link( $booking ),
+		'manage' => ! empty( $booking['customer_email'] ) ? management_link( $booking ) : '',
+		'calendar' => 'confirmed' === $status ? array( 'start' => (int) $booking['starts_at'], 'end' => (int) $booking['ends_at'] ) : null,
 		'party_size' => (int) ( $booking['party_size'] ?? 1 ),
 		'service'   => $booking['service_name'],
 		'status'    => status_labels()[ $status ],
@@ -319,26 +323,29 @@ function register_form(): void {
 	wp_register_style( 'wp-booking', plugins_url( 'assets/booking.css', FILE ), array(), VERSION );
 	wp_register_script( 'wp-booking', plugins_url( 'assets/booking.js', FILE ), array(), VERSION, true );
 	add_shortcode( 'wp_booking', __NAMESPACE__ . '\\render_form' );
+	add_shortcode( 'wp_booking_lookup', __NAMESPACE__ . '\\shortcode_lookup' );
+	add_shortcode( 'wp_booking_button', __NAMESPACE__ . '\\shortcode_button' );
 	add_shortcode( 'wp_booking_availability', __NAMESPACE__ . '\\render_availability' );
 	add_action( 'wp_enqueue_scripts', __NAMESPACE__ . '\\enqueue_shortcode_style' );
 }
 
 function enqueue_shortcode_style(): void {
 	$post = get_queried_object();
-	if ( $post instanceof \WP_Post && ( has_shortcode( $post->post_content, 'wp_booking' ) || has_shortcode( $post->post_content, 'wp_booking_availability' ) ) ) {
+	if ( $post instanceof \WP_Post && ( has_shortcode( $post->post_content, 'wp_booking' ) || has_shortcode( $post->post_content, 'wp_booking_availability' ) || has_shortcode( $post->post_content, 'wp_booking_lookup' ) || has_shortcode( $post->post_content, 'wp_booking_button' ) ) ) {
 		wp_enqueue_style( 'wp-booking' );
 	}
 }
 
-function render_form(): string {
-	return booking_wizard();
+function render_form( $atts = array() ): string {
+	$atts = shortcode_atts( array( 'service' => '' ), $atts, 'wp_booking' );
+	return booking_wizard( false, '', false, sanitize_key( $atts['service'] ) );
 }
 
 function render_availability(): string {
 	return booking_wizard( false, '', true );
 }
 
-function booking_wizard( bool $admin = false, string $selected_date = '', bool $availability = false ): string {
+function booking_wizard( bool $admin = false, string $selected_date = '', bool $availability = false, string $service_id = '' ): string {
 	$accepting = $admin || $availability || booking_license_is_active();
 	wp_enqueue_style( 'wp-booking' );
 	wp_enqueue_script( 'wp-booking' );
@@ -349,6 +356,8 @@ function booking_wizard( bool $admin = false, string $selected_date = '', bool $
 	?>
 	<section class="wpb<?php echo $admin ? ' wpb-compact' : ' wpb-embedded'; ?>" aria-labelledby="<?php echo esc_attr( $id . '-title' ); ?>"
 		<?php if ( $accepting ) : ?>data-wpb-calendar="<?php echo esc_url( rest_url( API . '/calendar' ) ); ?>"<?php endif; ?>
+		<?php if ( ! $admin ) { echo appearance_attributes(); } ?>
+		data-wpb-service="<?php echo esc_attr( $service_id ); ?>"
 		data-wpb-mode="<?php echo $availability ? 'availability' : 'booking'; ?>"
 		data-wpb-month="<?php echo esc_url( rest_url( API . '/month' ) ); ?>"
 		data-wpb-slots="<?php echo esc_url( rest_url( API . '/slots' ) ); ?>"
@@ -470,6 +479,14 @@ function booking_wizard( bool $admin = false, string $selected_date = '', bool $
 					<div data-wpb="result-price-row" hidden><dt>服務費用</dt><dd data-wpb="result-price"></dd></div>
 				</dl>
 				<?php render_booking_qr(); ?>
+				<?php if ( ! $admin ) : ?>
+					<div class="wpb-actions">
+						<a class="wpb-button wpb-secondary" data-wpb="manage-result" hidden><?php esc_html_e( '管理預約', 'wp-booking' ); ?></a>
+						<a class="wpb-button wpb-secondary" data-wpb="google-calendar" target="_blank" rel="noopener noreferrer" hidden><?php esc_html_e( '加入 Google 日曆', 'wp-booking' ); ?></a>
+						<button type="button" class="wpb-button wpb-secondary" data-wpb="download-ics" hidden><?php esc_html_e( '下載 ICS', 'wp-booking' ); ?></button>
+						<a class="wpb-button wpb-secondary" href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( '返回首頁', 'wp-booking' ); ?></a>
+					</div>
+				<?php endif; ?>
 				<?php if ( $admin ) : ?>
 					<a class="wpb-button" href="<?php echo esc_url( admin_url_for( array( 'tab' => 'bookings' ) ) ); ?>">返回預約訂單列表</a>
 				<?php else : ?>
@@ -482,13 +499,7 @@ function booking_wizard( bool $admin = false, string $selected_date = '', bool $
 			<p class="wpb-message" role="status">目前暫停接受新預約，請聯絡店家。</p>
 		<?php endif; ?>
 		<?php if ( ! $admin && ! $availability ) : ?>
-			<details class="wpb-lookup">
-				<summary>查看我的預約</summary>
-				<?php render_receipt_panel();
-				if ( 'required' !== booking_contact_modes()['customer_email'] ) : ?>
-					<p class="wpb-help">未填寫電子郵件的預約，請使用完成時儲存的預約憑證。</p>
-				<?php endif; ?>
-			</details>
+			<?php render_lookup_panel(); ?>
 		<?php endif; ?>
 		<?php if ( ! $admin ) : ?>
 			<?php powered_by(); ?>
@@ -516,3 +527,4 @@ function wpb_icon( string $name ): string {
 	);
 	return isset( $paths[ $name ] ) ? '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' . $paths[ $name ] . '</svg>' : '';
 }
+

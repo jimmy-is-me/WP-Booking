@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
 
 .wpb-admin {
 	--wpba-ink: #000;
@@ -236,3 +235,16 @@
 .wpb-admin > .wpb-admin-card + .wpb-admin-section-head {
 	margin-top: 20px;
 }
+
+
+.wpb-admin .wpb-code-row { display:flex; align-items:center; flex-wrap:wrap; gap:12px; border-bottom:1px solid #e5e7eb; padding:12px 0; }
+.wpb-admin .wpb-code-row code { overflow-wrap:anywhere; }
+.wpb-admin .wpb-code-row button { margin-left:auto; }
+.wpb-admin .wpb-setup { max-width:900px; margin-inline:auto; }
+.wpb-admin .wpb-setup-steps { list-style:none; display:flex; flex-wrap:wrap; gap:8px; padding:0; }
+.wpb-admin .wpb-setup-steps li { padding:8px 12px; border-radius:8px; background:#f3f4f6; }
+.wpb-admin .wpb-setup-steps [aria-current] { color:white; background:#111827; }
+.wpb-admin .wpb-setup-actions,.wpb-admin .wpb-wizard-templates { display:flex; gap:10px; flex-wrap:wrap; margin:16px 0; }
+.wpb-admin .wpb-appearance-grid { display:grid; grid-template-columns:minmax(220px,1fr) minmax(0,2fr); gap:24px; }
+.wpb-admin .wpb-preview-mobile { max-width:375px!important; }
+@media(max-width:782px){.wpb-admin .wpb-appearance-grid{grid-template-columns:1fr}}

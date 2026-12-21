@@ -1,0 +1,37 @@
+name: Validate WP Booking
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['7.4', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - run: |
+          find includes tests -name '*.php' -print0 | xargs -0 -n1 php -l
+          php -l wp-booking.php
+          php -l uninstall.php
+          for test in tests/*.php; do php "$test"; done
+          for js in assets/*.js; do node --check "$js"; done
+          node tests/stepper.js
+      - name: Build test ZIP
+        run: |
+          mkdir -p /tmp/wp-booking
+          cp -r wp-booking.php uninstall.php includes assets README.md CHANGELOG.md /tmp/wp-booking/
+          (cd /tmp && zip -qr "$GITHUB_WORKSPACE/wp-booking.zip" wp-booking)
+          unzip -tq wp-booking.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wp-booking-php-${{ matrix.php }}
+          path: wp-booking.zip

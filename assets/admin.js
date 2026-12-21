@@ -124,3 +124,66 @@
 		}
 	});
 })();
+
+
+document.addEventListener('click', async (event) => {
+	const button = event.target.closest('[data-wpb-copy],[data-wpb-weekdays],[data-wpb-template],[data-wpb-preview-toggle]');
+	if (!button) return;
+	const form = button.closest('form');
+	if (button.hasAttribute('data-wpb-copy')) {
+		try {
+			if (!navigator.clipboard) throw new Error();
+			await navigator.clipboard.writeText(button.dataset.wpbCopy);
+		} catch {
+			const input = document.createElement('textarea');
+			input.value = button.dataset.wpbCopy;
+			button.after(input);
+			input.select();
+			const copied = document.execCommand('copy');
+			input.remove();
+			button.focus();
+			if (!copied) { button.textContent = '請手動複製'; return; }
+		}
+		button.textContent = '已複製';
+		setTimeout(() => { button.textContent = '複製'; }, 1800);
+	}
+	if (button.hasAttribute('data-wpb-weekdays')) {
+		for (let i = 0; i < 7; i++) form.elements['hours[' + i + ']'].value = i > 0 && i < 6 ? '09:00-18:00' : '';
+	}
+	if (button.hasAttribute('data-wpb-template')) {
+		form.elements.name.value = button.dataset.wpbTemplate;
+		form.elements.duration.value = button.dataset.duration;
+	}
+	if (button.hasAttribute('data-wpb-preview-toggle')) form.querySelector('.wpb-preview').classList.toggle('wpb-preview-mobile');
+});
+document.addEventListener('input', (event) => {
+	const form = event.target.closest('[data-wpb-appearance]');
+	if (!form) return;
+	const preview = form.querySelector('.wpb-preview');
+	for (const key of ['primary','background','text','button_text','radius','width']) {
+		preview.style.setProperty('--wpb-custom-' + key.replace('_','-'), form.elements[key].value + (['radius','width'].includes(key) ? 'px' : ''));
+	}
+	for (const key of ['theme','shadow','service_view','calendar_view','progress','summary','inherit_font']) {
+		const input = form.elements[key];
+		preview.setAttribute('data-wpb-' + key.replace('_','-'), input.type === 'checkbox' ? Number(input.checked) : input.value);
+	}
+});
+
+document.addEventListener('input', event => {
+	if (!event.target.matches('textarea[name^="notice["]')) return;
+	const preview = event.target.closest('details').querySelector('.wpb-template-preview');
+	preview.textContent = (event.target.value || '{body}').replace(/\{site\}/g,'網站名稱').replace(/\{reference\}/g,'WPB-範例').replace(/\{type\}/g,'通知類型').replace(/\{body\}/g,'預約摘要及原始安全管理連結');
+});
+
+document.addEventListener('click', event => {
+	const button = event.target.closest('[data-wpb-media],[data-wpb-media-clear]');
+	if (!button) return;
+	const box = button.closest('.wpb-service-media');
+	const input = box.querySelector('input');
+	const preview = box.querySelector('img');
+	if (button.hasAttribute('data-wpb-media-clear')) { input.value = ''; preview.hidden = true; preview.removeAttribute('src'); return; }
+	if (!window.wp?.media) return;
+	const frame = wp.media({ title:'選擇服務圖片', multiple:false, library:{type:'image'} });
+	frame.on('select', () => { const image = frame.state().get('selection').first().toJSON(); input.value = image.id; preview.src = image.sizes?.thumbnail?.url || image.url; preview.hidden = false; });
+	frame.open();
+});

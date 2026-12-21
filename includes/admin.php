@@ -77,6 +77,7 @@ function register_admin(): void {
 	$screen = add_menu_page( 'WP Booking', '預約管理', current_user_can( 'manage_options' ) ? 'manage_options' : 'wpb_manage_bookings', 'wp-booking', __NAMESPACE__ . '\\render_admin', 'dashicons-calendar-alt' );
 	if ( $screen ) {
 		add_action( 'load-' . $screen, static function (): void {
+			if ( current_user_can( 'manage_options' ) && 'services' === read_field( $_GET, 'tab' ) ) { wp_enqueue_media(); }
 			wp_enqueue_style( 'wp-booking-admin', plugins_url( 'assets/admin.css', FILE ), array(), VERSION );
 			wp_enqueue_style( 'wp-booking' );
 			wp_enqueue_script( 'wp-booking-admin', plugins_url( 'assets/admin.js', FILE ), array(), VERSION, true );
@@ -95,6 +96,10 @@ function render_admin(): void {
 
 	$tabs = array(
 		'overview' => '總覽儀表板',
+		'pages' => __( '頁面與短代碼', 'wp-booking' ),
+		'appearance' => __( '外觀設定', 'wp-booking' ),
+		'notifications' => __( '通知中心', 'wp-booking' ),
+		'wizard' => __( '設定精靈', 'wp-booking' ),
 		'bookings' => '預約訂單列表',
 		'calendar' => '行事曆排程',
 		'services' => '服務項目管理',
@@ -103,7 +108,7 @@ function render_admin(): void {
 		'help' => '操作指南',
 	);
 	if ( ! current_user_can( 'manage_options' ) ) {
-		unset( $tabs['services'], $tabs['settings'], $tabs['license'] );
+		unset( $tabs['services'], $tabs['settings'], $tabs['license'], $tabs['pages'], $tabs['wizard'], $tabs['appearance'], $tabs['notifications'] );
 	}
 	$tab = read_field( $_GET, 'tab' );
 	$has_filter = array_intersect( array( 'q', 'status', 'from', 'to', 'paged' ), array_keys( $_GET ) );
@@ -152,11 +157,19 @@ function render_admin(): void {
 			<div class="notice notice-error"><p>無法建立預約資料表，請檢查 WordPress 資料庫權限。</p></div>
 		<?php endif; ?>
 		<?php
-		if ( 'help' !== $tab ) {
+		if ( ! in_array( $tab, array( 'help', 'pages', 'wizard', 'appearance', 'notifications' ), true ) ) {
 			render_admin_operations_help( $tab, $detail_id );
 		}
 		if ( 'help' === $tab ) {
 			render_admin_guide();
+		} elseif ( 'pages' === $tab ) {
+			render_pages_admin();
+		} elseif ( 'wizard' === $tab ) {
+			render_setup_wizard();
+		} elseif ( 'appearance' === $tab ) {
+			render_appearance();
+		} elseif ( 'notifications' === $tab ) {
+			render_notification_center();
 		} elseif ( 'license' === $tab ) {
 			render_booking_license();
 		} elseif ( 'services' === $tab ) {
@@ -216,7 +229,7 @@ function render_admin_guide(): void {
 					<li>啟用 WU Toolbox Modular 並完成授權，到 <a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'license' ) ) ); ?>">授權狀態</a> 確認已生效。</li>
 					<li>到 <a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'services' ) ) ); ?>">服務項目管理</a> 建立至少一項服務並勾選「開放預約」。例如 30 分鐘諮詢，每時段接 1 筆。</li>
 					<li>到 <a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'settings' ) ) ); ?>">排程與系統設定</a> 設定營業時間、通知信箱與預約規則，儲存後寄測試信並確認實際收件。</li>
-					<li>在公開頁面加入「短代碼」區塊，貼上 <code>[wp_booking]</code>。只需展示時段時使用 <code>[wp_booking_availability]</code>。</li>
+					<li><a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'pages' ) ) ); ?>"><?php esc_html_e( '頁面與短代碼', 'wp-booking' ); ?></a>：<?php esc_html_e( '檢查自動建立的預約頁、查詢頁，或複製短代碼到既有頁面。', 'wp-booking' ); ?></li>
 					<li>用未登入的瀏覽器測試一筆預約，查看通知、顧客查詢與後台訂單。測試完成後取消該筆預約以釋出時段。</li>
 				</ol>
 			</details>
@@ -257,11 +270,31 @@ function handle_admin(): void {
 		wp_die( '您沒有管理預約的權限。', '', array( 'response' => 403 ) );
 	}
 	$operation = read_field( $_POST, 'operation' );
-	if ( in_array( $operation, array( 'services', 'settings', 'test_mail', 'availability' ), true ) && ! current_user_can( 'manage_options' ) ) {
+	if ( in_array( $operation, array( 'services', 'settings', 'test_mail', 'availability', 'pages_rebuild', 'pages_select', 'wizard', 'appearance', 'notification_settings' ), true ) && ! current_user_can( 'manage_options' ) ) {
 		wp_die( '您沒有調整系統設定的權限。', '', array( 'response' => 403 ) );
 	}
 	$tab = $operation;
 	switch ( $operation ) {
+		case 'pages_rebuild':
+		case 'pages_select':
+			check_admin_referer( 'wpb-' . $operation );
+			$tab = 'pages';
+			$result = 'pages_rebuild' === $operation ? ensure_default_pages() : save_page_selection( $_POST );
+			break;
+		case 'wizard':
+			check_admin_referer( 'wpb-wizard' );
+			$tab = 'wizard';
+			$result = wizard_submit( $_POST );
+			break;
+		case 'appearance':
+			check_admin_referer( 'wpb-appearance' );
+			$result = save_appearance( $_POST );
+			break;
+		case 'notification_settings':
+			check_admin_referer( 'wpb-notification-settings' );
+			$tab = 'notifications';
+			$result = save_notification_settings( $_POST );
+			break;
 		case 'services':
 			$id = read_field( $_POST, 'service_id' );
 			check_admin_referer( 'wpb-service-' . $id );
@@ -274,9 +307,9 @@ function handle_admin(): void {
 		case 'test_mail':
 			check_admin_referer( 'wpb-test-mail' );
 			$tab = 'settings';
-			$user = wp_get_current_user();
-			$result = wp_mail( $user->user_email, 'WP Booking 測試通知', '這是您在預約管理後台要求寄出的測試信。' )
+			$result = wp_mail( booking_admin_email(), 'WP Booking 測試通知', '這是您在預約管理後台要求寄出的測試信。' )
 				? true : new WP_Error( 'wpb_mail', 'WordPress 未接受測試信，請檢查網站 SMTP 設定。' );
+			if ( true === $result ) { update_option( 'wpb_test_mail_at', time(), false ); }
 			break;
 		case 'resend':
 			$tab = 'bookings';
@@ -310,7 +343,7 @@ function handle_admin(): void {
 		default:
 			wp_die( '無法辨識管理操作。', '', array( 'response' => 400 ) );
 	}
-	$target = wp_get_referer() ?: admin_url_for( array( 'tab' => $tab ) );
+	$target = 'wizard' === $operation ? admin_url_for( array( 'tab' => ( ! is_wp_error( $result ) && ( 'skip' === read_field( $_POST, 'direction' ) || ( 'next' === read_field( $_POST, 'direction' ) && '7' === read_field( $_POST, 'step' ) ) ) ) ? 'overview' : 'wizard' ) ) : ( wp_get_referer() ?: admin_url_for( array( 'tab' => $tab ) ) );
 	$target = remove_query_arg( array( 'wpb_saved', 'wpb_error' ), $target );
 	if ( is_wp_error( $result ) ) {
 		$error_id = wp_generate_uuid4();
@@ -337,7 +370,7 @@ function save_admin_note( int $id, string $note ) {
 	return false === $updated ? storage_error() : true;
 }
 
-function save_service( string $id, array $posted ) {
+function save_service( string $id, array $posted, bool $only_first = false ) {
 	$name = sanitize_text_field( read_field( $posted, 'name' ) );
 	$description = sanitize_textarea_field( read_field( $posted, 'description' ) );
 	$duration = read_field( $posted, 'duration' );
@@ -358,8 +391,9 @@ function save_service( string $id, array $posted ) {
 		return $rules;
 	}
 
-	return with_calendar_lock( static function () use ( $id, $name, $description, $duration, $price, $posted, $rules ) {
+	return with_calendar_lock( static function () use ( $id, $name, $description, $duration, $price, $posted, $rules, $only_first ) {
 		$original = services();
+		if ( $only_first && $original ) { return true; }
 		$items = $original;
 		if ( '' !== $id && ! isset( $items[ $id ] ) ) {
 			return new WP_Error( 'wpb_service_missing', '找不到此服務。' );
@@ -375,6 +409,8 @@ function save_service( string $id, array $posted ) {
 			'price'       => '' === $price ? null : (int) $price,
 			'attendance'  => sanitize_textarea_field( read_field( $posted, 'attendance' ) ),
 			'enabled'     => '1' === read_field( $posted, 'enabled' ),
+			'image_id' => isset( $posted['image_id'] ) ? ( wp_attachment_is_image( absint( read_field( $posted, 'image_id' ) ) ) ? absint( read_field( $posted, 'image_id' ) ) : 0 ) : ( $items[ $id ]['image_id'] ?? 0 ),
+			'label' => isset( $posted['label'] ) ? sanitize_text_field( read_field( $posted, 'label' ) ) : ( $items[ $id ]['label'] ?? '' ),
 		) + $rules;
 		return $items === $original || update_option( SERVICES_OPTION, $items, false ) ? true : storage_error();
 	} );
@@ -438,6 +474,8 @@ function render_service_form( string $id, array $service ): void {
 		</div>
 		<?php admin_form_fields( 'services', 'wpb-service-' . $id ); ?>
 		<input type="hidden" name="service_id" value="<?php echo esc_attr( $id ); ?>">
+		<div class="wpb-service-media"><label><?php esc_html_e( '服務圖片（選填）', 'wp-booking' ); ?><input name="image_id" type="hidden" value="<?php echo esc_attr( $service['image_id'] ?? 0 ); ?>"></label><img data-wpb-media-preview src="<?php echo esc_url( wp_get_attachment_image_url( (int) ( $service['image_id'] ?? 0 ), 'thumbnail' ) ?: '' ); ?>" alt="" width="72" <?php echo empty( $service['image_id'] ) ? 'hidden' : ''; ?>><button type="button" class="wpb-admin-btn" data-wpb-media><?php esc_html_e( '選擇圖片', 'wp-booking' ); ?></button><button type="button" class="wpb-admin-btn" data-wpb-media-clear><?php esc_html_e( '移除圖片', 'wp-booking' ); ?></button></div>
+		<label><?php esc_html_e( '服務標籤（選填）', 'wp-booking' ); ?><input name="label" maxlength="40" value="<?php echo esc_attr( $service['label'] ?? '' ); ?>"></label>
 		<label>服務名稱<input type="text" name="name" maxlength="120" required value="<?php echo esc_attr( $service['name'] ); ?>"></label>
 		<label>服務簡介（選填）<textarea name="description" rows="3" maxlength="500"><?php echo esc_textarea( $service['description'] ); ?></textarea></label>
 		<label>服務地點或線上會議資訊（選填，確認後提供）<textarea name="attendance" rows="2" maxlength="500"><?php echo esc_textarea( $service['attendance'] ?? '' ); ?></textarea></label>
@@ -990,3 +1028,4 @@ function render_status_form( array $booking, array $labels ): void {
 	</form>
 	<?php
 }
+

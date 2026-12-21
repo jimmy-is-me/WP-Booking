@@ -7,6 +7,7 @@ use DateTimeImmutable;
 defined( 'ABSPATH' ) || exit;
 
 function render_admin_overview(): void {
+	render_setup_checklist();
 	global $wpdb;
 
 	$now = new DateTimeImmutable( 'now', wp_timezone() );
@@ -18,6 +19,24 @@ function render_admin_overview(): void {
 		AND (status <> 'pending' OR hold_until = 0 OR hold_until > %d)",
 		$today->getTimestamp(), $today->modify( 'tomorrow' )->getTimestamp(), $now->getTimestamp()
 	) );
+	$week = $today->modify( 'monday this week' );
+	$counts = $wpdb->get_row( $wpdb->prepare(
+		"SELECT SUM(starts_at >= %d AND starts_at < %d AND status NOT IN ('cancelled','expired') AND (status <> 'pending' OR hold_until = 0 OR hold_until > %d)) AS week_count,
+		 SUM(starts_at >= %d AND starts_at < %d AND status NOT IN ('cancelled','expired') AND (status <> 'pending' OR hold_until = 0 OR hold_until > %d)) AS month_count,
+		 SUM(starts_at >= %d AND starts_at < %d AND status = 'completed') AS completed,
+		 SUM(starts_at >= %d AND starts_at < %d AND status = 'cancelled') AS cancelled
+		 FROM {$table} WHERE starts_at >= %d AND starts_at < %d",
+		$week->getTimestamp(), $week->modify( '+7 days' )->getTimestamp(), $now->getTimestamp(),
+		$month->getTimestamp(), $month->modify( 'next month' )->getTimestamp(), $now->getTimestamp(),
+		$month->getTimestamp(), $month->modify( 'next month' )->getTimestamp(),
+		$month->getTimestamp(), $month->modify( 'next month' )->getTimestamp(),
+		min( $week->getTimestamp(), $month->getTimestamp() ), max( $week->modify( '+7 days' )->getTimestamp(), $month->modify( 'next month' )->getTimestamp() )
+	), ARRAY_A );
+	$today_rows = $wpdb->get_results( $wpdb->prepare(
+		"SELECT id, service_name, customer_name, starts_at, ends_at, timezone, status, hold_until FROM {$table}
+		WHERE starts_at >= %d AND starts_at < %d ORDER BY starts_at, id LIMIT 50",
+		$today->getTimestamp(), $today->modify( 'tomorrow' )->getTimestamp()
+	), ARRAY_A );
 	$review = $wpdb->get_row( $wpdb->prepare(
 		"SELECT SUM(starts_at >= %d) AS upcoming, SUM(starts_at < %d) AS overdue
 		 FROM {$table} WHERE status = 'pending' AND (hold_until = 0 OR hold_until > %d)",
@@ -36,6 +55,10 @@ function render_admin_overview(): void {
 		$now->getTimestamp(), $now->getTimestamp()
 	), ARRAY_A );
 	?>
+	<div class="wpb-admin-section-head">
+		<?php if ( current_user_can( 'manage_options' ) ) : ?><a class="wpb-admin-btn" href="<?php echo esc_url( admin_url_for( array( 'tab' => 'calendar' ) ) ); ?>"><?php esc_html_e( '快速封鎖時段', 'wp-booking' ); ?></a><?php endif; ?>
+		<a class="wpb-admin-btn" href="<?php echo esc_url( get_booking_page_url() ); ?>"><?php esc_html_e( '前往預約頁', 'wp-booking' ); ?></a>
+	</div>
 	<div class="wpb-admin-metrics">
 		<div class="wpb-admin-card wpb-admin-metric">
 			<span class="wpb-admin-icon"><?php echo wpb_icon( 'calendar' ); ?></span>
@@ -55,6 +78,12 @@ function render_admin_overview(): void {
 			<a href="<?php echo esc_url( admin_url_for( array( 'tab' => 'bookings', 'queue' => 'failed_mail' ) ) ); ?>">查看寄送紀錄 →</a>
 		</div>
 	</div>
+	<div class="wpb-admin-metrics">
+		<?php foreach ( array( 'week_count' => __( '本週有效預約', 'wp-booking' ), 'month_count' => __( '本月有效預約', 'wp-booking' ), 'completed' => __( '本月已完成', 'wp-booking' ), 'cancelled' => __( '本月已取消', 'wp-booking' ) ) as $key => $label ) : ?>
+			<div class="wpb-admin-card wpb-admin-metric"><h2><?php echo esc_html( $label ); ?></h2><p><?php echo esc_html( number_format_i18n( (int) ( $counts[ $key ] ?? 0 ) ) ); ?></p></div>
+		<?php endforeach; ?>
+	</div>
+	<section class="wpb-admin-card"><h2><?php esc_html_e( '今日預約時間軸（最多 50 筆）', 'wp-booking' ); ?></h2><?php render_agenda( (array) $today_rows ); ?></section>
 	<section class="wpb-admin-card">
 		<h2>本月服務金額</h2>
 		<p>依預約狀態統計服務費用。</p>
@@ -333,3 +362,4 @@ function save_availability( array $posted ) {
 		return $updated === $current || update_option( SETTINGS_OPTION, $updated, false ) ? true : storage_error();
 	} );
 }
+
