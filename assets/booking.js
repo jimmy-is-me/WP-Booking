@@ -85,6 +85,27 @@
 			}
 		}
 
+		function decorateTicket(panel, confirmed) {
+			panel.dataset.confirmed = String(confirmed);
+			const layer = panel.querySelector('.wpb-confetti');
+			if (!layer) return;
+			layer.replaceChildren();
+			if (!confirmed || reducedMotion.matches) return;
+			const colors = ['#f97462', '#5595ff', '#46c78c', '#ffc43d', '#ae88ef'];
+			const pieces = document.createDocumentFragment();
+			for (let i = 0; i < 64; i++) {
+				const piece = document.createElement('span');
+				piece.style.left = Math.random() * 100 + '%';
+				piece.style.backgroundColor = colors[i % colors.length];
+				piece.style.animationDelay = Math.random() * 1.3 + 's';
+				piece.style.animationDuration = 2.4 + Math.random() * 1.5 + 's';
+				piece.style.setProperty('--drift', (Math.random() - .5) * 140 + 'px');
+				piece.addEventListener('animationend', () => piece.remove(), { once: true });
+				pieces.appendChild(piece);
+			}
+			layer.appendChild(pieces);
+		}
+
 		function showPhase(number, focus = true, animate = true) {
 			const panel = panels.get(number);
 			if (!panel) return;
@@ -433,7 +454,7 @@
 				};
 				part('result').querySelector('h3').textContent = confirmation.status === '已確認' ? '預約已確認' : '預約申請已送出';
 				message('result-message', descriptions[confirmation.status] || '請查看目前的預約狀態。');
-				message('result-party', String(confirmation.party_size));
+				message('result-party', String(confirmation.party_size) + (frontend ? ' 人' : ''));
 				part('result').querySelector('[data-wpb-qr]').dispatchEvent(new CustomEvent('wpb:receipt', { detail: confirmation.receipt }));
 				const manage = part('manage-result');
 				if (manage) { manage.hidden = !confirmation.manage; if (confirmation.manage) manage.href = confirmation.manage; }
@@ -457,6 +478,7 @@
 				form.reset();
 				previousRequest = undefined;
 				showPhase(4);
+				if (frontend) decorateTicket(part('result'), confirmation.status === '已確認');
 			} catch (error) {
 				if (['wpb_unavailable', 'wpb_request_mismatch'].includes(error.code)) {
 					previousRequest = undefined;

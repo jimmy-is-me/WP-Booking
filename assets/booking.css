@@ -474,3 +474,51 @@
 .wpb :is(.wpb-days,.wpb-slots)[aria-busy="true"]::before { content:""; grid-column:1/-1; height:76px; border-radius:8px; background:linear-gradient(90deg,#f3f4f6 25%,#e5e7eb 50%,#f3f4f6 75%); background-size:200% 100%; animation:wpb-loading 1.4s ease-in-out infinite; }
 @keyframes wpb-loading { to { background-position:-200% 0; } }
 @media(prefers-reduced-motion:reduce){.wpb :is(.wpb-days,.wpb-slots)[aria-busy="true"]::before{animation:none}}
+
+/* Front-end booking receipt. Keep the check-in code clear of the animation. */
+.wpb.wpb-embedded .wpb-stage.wpb-result {
+	position:relative; isolation:isolate; overflow:hidden; max-width:none; margin:0;
+	background:#f8f9fb; padding:clamp(12px,4vw,40px); color:#17191e;
+}
+.wpb .wpb-confetti { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:-1; }
+.wpb .wpb-confetti span { position:absolute; top:-16px; width:7px; height:13px; animation:wpb-fall linear forwards; }
+@keyframes wpb-fall { to { top:105%; transform:translateX(var(--drift)) rotate(620deg); opacity:.3; } }
+.wpb .wpb-ticket {
+	max-width:440px; margin:auto; padding:clamp(20px,4vw,36px); background:white;
+	border-radius:18px; box-shadow:0 4px 24px #15203110,0 1px 3px #15203112;
+	overflow-wrap:anywhere; text-align:center;
+}
+.wpb.wpb-embedded .wpb-ticket .wpb-confirm-icon {
+	width:68px; height:68px; background:#fff5df; color:#89500c; border:none; margin:0 auto 16px;
+}
+.wpb.wpb-embedded [data-confirmed="true"] .wpb-ticket .wpb-confirm-icon { background:#eef0f2; color:#16181b; }
+.wpb .wpb-ticket-check, .wpb [data-confirmed="true"] .wpb-ticket-clock { display:none; }
+.wpb [data-confirmed="true"] .wpb-ticket-check { display:inline; }
+.wpb .wpb-ticket h3 { margin:0; font-size:24px; line-height:1.4; color:inherit; }
+.wpb .wpb-ticket p { font-size:14px; line-height:1.65; margin:6px 0 0; color:#525963; }
+.wpb .wpb-ticket-info {
+	position:relative; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+	gap:18px 12px; padding:24px 0; margin:24px 0 0; text-align:start;
+	border-block:2px dashed #e1e4e9;
+}
+.wpb .wpb-ticket-info::before,.wpb .wpb-ticket-info::after {
+	content:""; position:absolute; bottom:-13px; width:24px; height:24px; border-radius:50%; background:#f8f9fb;
+}
+.wpb .wpb-ticket-info::before { left:calc(-12px - clamp(20px,4vw,36px)); }
+.wpb .wpb-ticket-info::after { right:calc(-12px - clamp(20px,4vw,36px)); }
+.wpb .wpb-ticket-info dt { font-size:12px; color:#616873; font-weight:500; margin:0 0 4px; }
+.wpb .wpb-ticket-info dd { margin:0; font-size:16px; line-height:1.5; font-weight:600; }
+.wpb .wpb-ticket-id,.wpb .wpb-ticket-time,.wpb .wpb-ticket-service { grid-column:1/-1; }
+.wpb .wpb-ticket-id dd { font:600 15px/1.5 ui-monospace,monospace; letter-spacing:.04em; }
+.wpb .wpb-ticket-service { background:#f6f7f9; padding:12px 16px; border-radius:10px; }
+.wpb .wpb-ticket-info > div:nth-child(5) { text-align:end; }
+.wpb .wpb-ticket-info [data-wpb="result-price-row"] { grid-column:1/-1; }
+.wpb .wpb-ticket .wpb-qr { margin:16px 0 0; gap:8px 16px; font-size:14px; }
+.wpb .wpb-ticket .wpb-qr canvas { width:100% !important; max-width:224px; height:auto !important; margin:0 max(0px,calc(50% - 112px)); border:0; border-radius:0; }
+.wpb .wpb-result .wpb-ticket + .wpb-actions { max-width:440px; margin:20px auto 0; justify-content:center; padding:0; border:0; }
+.wpb .wpb-result .wpb-ticket + .wpb-actions .wpb-button { margin:0; flex:1 1 175px; white-space:normal; }
+@media (prefers-reduced-motion:no-preference) {
+	.wpb .wpb-ticket { animation:wpb-issue .48s ease-out; }
+	@keyframes wpb-issue { from { opacity:0; transform:translateY(12px) scale(.96); } }
+}
+@media (prefers-reduced-motion:reduce) { .wpb .wpb-confetti { display:none; } }
