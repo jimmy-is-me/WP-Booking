@@ -467,19 +467,31 @@ function booking_wizard( bool $admin = false, string $selected_date = '', bool $
 				</form>
 			</div>
 			<div class="wpb-stage wpb-result" data-wpb-panel="4" data-wpb="result" hidden>
-				<span class="wpb-confirm-icon" aria-hidden="true">✓</span>
+				<?php if ( ! $admin ) : ?>
+					<div class="wpb-confetti" aria-hidden="true"></div>
+					<div class="wpb-ticket">
+					<span class="wpb-confirm-icon" aria-hidden="true">
+						<svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+							<path class="wpb-ticket-check" d="M22 11.08V12a10 10 0 1 1-5.93-9.14 M22 4 12 14 9 11"/>
+							<path class="wpb-ticket-clock" d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M12 6v6l4 2"/>
+						</svg>
+					</span>
+				<?php else : ?>
+					<span class="wpb-confirm-icon" aria-hidden="true">✓</span>
+				<?php endif; ?>
 				<h3 tabindex="-1">預約已送出</h3>
 				<p data-wpb="result-message"></p>
-				<dl class="wpb-summary">
-					<div><dt>預約編號</dt><dd data-wpb="reference"></dd></div>
-					<div><dt>預約服務</dt><dd data-wpb="service"></dd></div>
-					<div><dt>日期與時段</dt><dd data-wpb="time"></dd></div>
+				<dl class="<?php echo $admin ? 'wpb-summary' : 'wpb-ticket-info'; ?>">
+					<div class="wpb-ticket-id"><dt>預約編號</dt><dd data-wpb="reference"></dd></div>
+					<div class="wpb-ticket-service"><dt>預約服務</dt><dd data-wpb="service"></dd></div>
+					<div class="wpb-ticket-time"><dt>日期與時段</dt><dd data-wpb="time"></dd></div>
 					<div><dt>預約狀態</dt><dd data-wpb="status"></dd></div>
 					<div><dt>人數</dt><dd data-wpb="result-party"></dd></div>
 					<div data-wpb="result-price-row" hidden><dt>服務費用</dt><dd data-wpb="result-price"></dd></div>
 				</dl>
 				<?php render_booking_qr(); ?>
 				<?php if ( ! $admin ) : ?>
+					</div>
 					<div class="wpb-actions">
 						<a class="wpb-button wpb-secondary" data-wpb="manage-result" hidden><?php esc_html_e( '管理預約', 'wp-booking' ); ?></a>
 						<a class="wpb-button wpb-secondary" data-wpb="google-calendar" target="_blank" rel="noopener noreferrer" hidden><?php esc_html_e( '加入 Google 日曆', 'wp-booking' ); ?></a>
