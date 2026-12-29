@@ -73,6 +73,7 @@ function calendar_response(): array {
 	}
 	return array(
 		'services' => $available,
+		'challenge' => booking_challenge(),
 		'dates'    => calendar_limits( $config, $now ),
 		'timezone' => $timezone->getName(),
 	);
@@ -274,12 +275,55 @@ function validate_booking( array $payload ) {
 	return $input;
 }
 
+// Keep the challenge out of cached page HTML and out of the booking payload hash.
+function booking_challenge(): array {
+	$a = wp_rand( 1, 9 );
+	$b = wp_rand( 1, 9 );
+	$data = implode( '.', array( time(), $a, $b, wp_generate_password( 16, false ) ) );
+	return array(
+		'question' => "$a + $b = ?",
+		'token'    => $data . '.' . wp_hash( 'wpb-math:' . $data, 'nonce' ),
+	);
+}
+
+function valid_booking_answer( array $payload ): bool {
+	$token = $payload['math_token'] ?? null;
+	$answer = $payload['math_answer'] ?? null;
+	if ( ! is_string( $token ) || ! is_string( $answer ) || ! preg_match( '/^[0-9]{1,2}$/D', $answer )
+		|| ! preg_match( '/^(([0-9]{10})\.([1-9])\.([1-9])\.[a-zA-Z0-9]{16})\.([a-f0-9]+)$/D', $token, $parts ) ) {
+		return false;
+	}
+	$age = time() - (int) $parts[2];
+	return $age >= 0 && $age <= HOUR_IN_SECONDS
+		&& hash_equals( wp_hash( 'wpb-math:' . $parts[1], 'nonce' ), $parts[5] )
+		&& (int) $answer === (int) $parts[3] + (int) $parts[4];
+}
+
 function booking_response( WP_REST_Request $request ) {
+	$payload = $request->get_json_params();
+	if ( ! is_array( $payload ) || ! valid_booking_answer( $payload ) ) {
+		return booking_challenge_error();
+	}
+	$key = 'wpb_math_' . md5( $payload['math_token'] );
+	$used = get_transient( $key );
+	if ( false !== $used && $used !== ( $payload['request_id'] ?? null ) ) {
+		return booking_challenge_error();
+	}
 	$ip = $_SERVER['REMOTE_ADDR'] ?? '';
 	// A host can provide a verified client IP when using a trusted reverse proxy.
 	$ip = apply_filters( 'wpb_client_ip', $ip, $request );
 	$rate_key = 'wpb_rate_' . substr( wp_hash( (string) $ip, 'nonce' ), 0, 32 );
-	return create_booking_response( $request, $rate_key );
+	$response = create_booking_response( $request, $rate_key );
+	if ( ! is_wp_error( $response ) && false === $used ) {
+		set_transient( $key, $payload['request_id'], HOUR_IN_SECONDS );
+	}
+	return $response;
+}
+
+function booking_challenge_error(): WP_Error {
+	return new WP_Error( 'wpb_math', '答案錯誤或驗證已過期，請回答新的加法題。', array(
+		'status' => 400, 'challenge' => booking_challenge(),
+	) );
 }
 
 function admin_booking_response( WP_REST_Request $request ) {
@@ -355,6 +399,7 @@ function booking_wizard( bool $admin = false, string $selected_date = '', bool $
 	ob_start();
 	?>
 	<section class="wpb<?php echo $admin ? ' wpb-compact' : ' wpb-embedded'; ?>" aria-labelledby="<?php echo esc_attr( $id . '-title' ); ?>"
+		<?php if ( $accepting && ! $admin && ! $availability ) : ?>data-wpb-loading="1"<?php endif; ?>
 		<?php if ( $accepting ) : ?>data-wpb-calendar="<?php echo esc_url( rest_url( API . '/calendar' ) ); ?>"<?php endif; ?>
 		<?php if ( ! $admin ) { echo appearance_attributes(); } ?>
 		data-wpb-service="<?php echo esc_attr( $service_id ); ?>"
@@ -446,6 +491,12 @@ function booking_wizard( bool $admin = false, string $selected_date = '', bool $
 								</label>
 							<?php endforeach; ?>
 							<label class="wpb-field" data-wpb="party-field" hidden><span>預約人數</span><input name="party_size" type="number" value="1" min="1" max="100" step="1"></label>
+							<?php if ( ! $admin ) : ?>
+								<label class="wpb-field wpb-math">
+									<span>簡易驗證 <strong data-wpb="math-question"></strong></span>
+									<input data-wpb="math-answer" type="text" inputmode="numeric" pattern="[0-9]{1,2}" maxlength="2" autocomplete="off" required placeholder="請填入答案">
+								</label>
+							<?php endif; ?>
 							<div hidden><input name="website" tabindex="-1" autocomplete="off" aria-label="請留空"></div>
 							<p class="wpb-help">聯絡資料用於處理預約與寄送通知。未填寫電子郵件時，請保留完成畫面的預約憑證。<?php if ( $privacy ) : ?> <a href="<?php echo esc_url( $privacy ); ?>">隱私權政策</a><?php endif; ?></p>
 						</div>

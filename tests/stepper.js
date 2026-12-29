@@ -77,7 +77,9 @@ function widget(mode) {
 				: { days: {} },
 		}),
 	});
+	assert.equal(booking.root.dataset.wpbLoading, '1', 'Lookup waits for calendar.');
 	await new Promise(setImmediate);
+	assert.equal(booking.root.dataset.wpbLoading, undefined);
 	assert.equal(preset.panels[1].hidden, false, 'Specified open service proceeds to date.');
 	booking.parts.get('services').children[0].click();
 	booking.parts.get('date-next').click();
@@ -96,3 +98,5 @@ function widget(mode) {
 	assert.equal(availability.parts.get('wizard').animations.length, 0);
 })().catch((error) => { console.error(error); process.exitCode = 1; });
 
+
+if (process.env.GITHUB_ACTIONS && fs.existsSync('/usr/bin/google-chrome')) require('./ticket-layout');

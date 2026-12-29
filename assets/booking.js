@@ -12,6 +12,7 @@
 		if (!response.ok || !body) {
 			const error = new Error(body?.message || '目前無法連線，請稍後再試。');
 			error.code = body?.code;
+			error.challenge = body?.data?.challenge;
 			throw error;
 		}
 		return body;
@@ -54,6 +55,14 @@
 		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 		let heightMotion, panelMotion;
 		const form = part('form');
+		const math = frontend && form && part('math-answer');
+		let token;
+		function setChallenge(challenge) {
+			if (!math) return;
+			token = challenge?.token;
+			math.value = '';
+			message('math-question', challenge?.question);
+		}
 		const services = part('services');
 		const days = part('days');
 		const slots = part('slots');
@@ -204,6 +213,7 @@
 			monthRequest?.abort();
 			slotRequest?.abort();
 			wizard.hidden = true;
+			if (frontend && !availabilityOnly) root.dataset.wpbLoading = '1';
 			part('retry').hidden = true;
 			message('calendar-message', '正在載入預約服務…');
 			try {
@@ -212,6 +222,7 @@
 					message('calendar-message', '目前沒有開放預約的服務。');
 					return;
 				}
+				setChallenge(calendar.challenge);
 				defaults = calendar.dates;
 				service = undefined;
 				month = undefined;
@@ -255,6 +266,8 @@
 			} catch (error) {
 				message('calendar-message', error.message);
 				part('retry').hidden = false;
+			} finally {
+				delete root.dataset.wpbLoading;
 			}
 		}
 
@@ -422,7 +435,12 @@
 				expected_duration: service.duration, expected_price: service.price_amount,
 				party_size: Number(form.elements.party_size.value),
 			};
+			// Re-answering a challenge must not create a second booking on a retry.
 			const signature = JSON.stringify(payload);
+			if (math) {
+				payload.math_token = token;
+				payload.math_answer = math.value.trim();
+			}
 			const controls = Array.from(form.elements).filter((control) => !control.disabled);
 			try {
 				if (previousRequest?.signature !== signature) {
@@ -478,9 +496,27 @@
 				form.reset();
 				previousRequest = undefined;
 				showPhase(4);
-				if (frontend) decorateTicket(part('result'), confirmation.status === '已確認');
+				if (frontend) {
+					const result = part('result');
+					decorateTicket(result, confirmation.status === '已確認');
+					// Measure after the wizard has settled and the QR canvas has rendered.
+					setTimeout(() => {
+						if (phase !== 4 || result.hidden || wizard.hidden) return;
+						const bounds = result.getBoundingClientRect();
+						if (bounds.top < 48 || bounds.bottom > window.innerHeight) {
+							result.scrollIntoView({
+								block: bounds.height + 96 <= window.innerHeight ? 'center' : 'start',
+								behavior: reducedMotion.matches ? 'instant' : 'smooth',
+							});
+						}
+					}, reducedMotion.matches ? 0 : 270);
+				}
 			} catch (error) {
-				if (['wpb_unavailable', 'wpb_request_mismatch'].includes(error.code)) {
+				if (error.code === 'wpb_math') {
+					setChallenge(error.challenge);
+					message('submit-message', math ? error.message : '預約表單已更新，請重新整理頁面。');
+					if (math) requestAnimationFrame(() => math.focus());
+				} else if (['wpb_unavailable', 'wpb_request_mismatch'].includes(error.code)) {
 					previousRequest = undefined;
 					clearSlots();
 					message('flow-message', error.message);

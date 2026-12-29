@@ -42,6 +42,9 @@ function appearance_attributes(): string {
 	$vars = '';
 	foreach ( array( 'primary', 'background', 'text', 'button_text' ) as $key ) {
 		$color = sanitize_hex_color( $a[ $key ] );
+		if ( 'background' === $key && in_array( strtolower( (string) $color ), array( '#ffffff', '#fff' ), true ) ) {
+			$color = 'transparent';
+		}
 		$vars .= '--wpb-custom-' . str_replace( '_', '-', $key ) . ':' . ( $color ?: appearance_defaults()[ $key ] ) . ';';
 	}
 	$vars .= '--wpb-custom-radius:' . max( 0, min( 24, (int) $a['radius'] ) ) . 'px;--wpb-custom-width:' . max( 320, min( 1400, (int) $a['width'] ) ) . 'px;';
