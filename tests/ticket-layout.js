@@ -29,12 +29,12 @@ try {
 	const panel=document.querySelector('.wpb-result');
 	const results=[320,375,390,768,1200].map(width=>{
 		document.body.style.width=width+'px';
-		const code=qr.getBoundingClientRect();
-		return [width,panel.offsetHeight,panel.scrollWidth-panel.clientWidth,code.width,code.height,document.querySelector('[data-wpb="another"]').offsetHeight];
+		// Measure layout, independent of the entrance scale animation.
+		return [width,panel.offsetHeight,panel.scrollWidth-panel.clientWidth,qr.offsetWidth,qr.offsetHeight,document.querySelector('[data-wpb="another"]').offsetHeight];
 	});
 	document.title=JSON.stringify(results);
 	</script>`);
-	const output = execFileSync('google-chrome', ['--headless','--disable-gpu','--no-first-run','--user-data-dir='+path.join(dir,'profile'),'--dump-dom',require('node:url').pathToFileURL(html).href], {encoding:'utf8',timeout:20000});
+	const output = execFileSync('google-chrome', ['--headless','--disable-gpu','--window-size=1200,900','--no-first-run','--user-data-dir='+path.join(dir,'profile'),'--dump-dom',require('node:url').pathToFileURL(html).href], {encoding:'utf8',timeout:20000});
 	const sizes = JSON.parse(output.match(/<title>(.*?)<\/title>/)[1]);
 	console.log('Ticket measurements', sizes);
 	for (const [width,height,overflow,w,h,action] of sizes) {
